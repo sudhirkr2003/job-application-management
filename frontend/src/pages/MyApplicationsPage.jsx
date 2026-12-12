@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { STATUSES } from "../constants";
 
@@ -11,11 +11,14 @@ function MyApplicationsPage({
     setStatusFilter,
     onStatusChange,
     onResumeDownload,
-    expandedApplicationId,
-    onToggleReview,
     selectedJobTitle,
     onClearJobFilter
 }) {
+    const [reviewingApplicationId, setReviewingApplicationId] = useState(null);
+    const reviewingApplication = applications.find(
+        application => application.id === reviewingApplicationId
+    );
+
     return (
         <section className="applications-section" id="applications">
             <div className="section-heading">
@@ -59,10 +62,7 @@ function MyApplicationsPage({
                 <ApplicationTable
                     applications={applications}
                     isAdmin={isAdmin}
-                    onStatusChange={onStatusChange}
-                    onResumeDownload={onResumeDownload}
-                    expandedApplicationId={expandedApplicationId}
-                    onToggleReview={onToggleReview}
+                    onReview={setReviewingApplicationId}
                 />
             ) : (
                 <div className="empty-state">
@@ -76,18 +76,19 @@ function MyApplicationsPage({
                 </div>
             )}
             <div className="table-footer">Showing {applications.length} applications</div>
+            {isAdmin && reviewingApplication && (
+                <ApplicationReviewModal
+                    application={reviewingApplication}
+                    onClose={() => setReviewingApplicationId(null)}
+                    onStatusChange={onStatusChange}
+                    onResumeDownload={onResumeDownload}
+                />
+            )}
         </section>
     );
 }
 
-function ApplicationTable({
-    applications,
-    isAdmin,
-    onStatusChange,
-    onResumeDownload,
-    expandedApplicationId,
-    onToggleReview
-}) {
+function ApplicationTable({ applications, isAdmin, onReview }) {
     return (
         <div className="table-responsive">
             <table className="table application-table">
@@ -142,30 +143,16 @@ function ApplicationTable({
                                     {isAdmin && (
                                         <td>
                                             <button
-                                                className="btn btn-sm btn-outline-primary"
+                                                className="btn-primary-custom review-action"
                                                 type="button"
-                                                aria-expanded={expandedApplicationId === application.id}
-                                                onClick={() => onToggleReview(application.id)}
+                                                onClick={() => onReview(application.id)}
                                             >
-                                                {expandedApplicationId === application.id
-                                                    ? "Close"
-                                                    : "Manage"}
+                                                <i className="bi bi-clipboard2-check"></i>
+                                                Review
                                             </button>
                                         </td>
                                     )}
                                 </tr>
-                                {isAdmin && expandedApplicationId === application.id && (
-                                    <tr>
-                                        <td colSpan="7">
-                                            <ApplicationAdminControls
-                                                key={`${application.id}-${application.status}`}
-                                                application={application}
-                                                onSubmit={onStatusChange}
-                                                onDownloadResume={onResumeDownload}
-                                            />
-                                        </td>
-                                    </tr>
-                                )}
                                 {!isAdmin && application.offer_letter_text && (
                                     <tr>
                                         <td colSpan="5">
@@ -176,9 +163,9 @@ function ApplicationTable({
                                         </td>
                                     </tr>
                                 )}
-                                {application.history?.length > 0 && (
+                                {!isAdmin && application.history?.length > 0 && (
                                     <tr>
-                                        <td colSpan={isAdmin ? 7 : 5}>
+                                        <td colSpan="5">
                                             <ol className="application-timeline">
                                                 {application.history.map((entry, index) => (
                                                     <li key={`${application.id}-${index}`}>
@@ -200,33 +187,162 @@ function ApplicationTable({
     );
 }
 
-function ApplicationAdminControls({ application, onSubmit, onDownloadResume }) {
+function ApplicationReviewModal({
+    application,
+    onClose,
+    onStatusChange,
+    onResumeDownload
+}) {
+    useEffect(() => {
+        const handleKeyDown = event => {
+            if (event.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+    }, [onClose]);
+
+    const snapshot = application.candidate_snapshot || {};
+    const applicantName = [
+        snapshot.first_name,
+        snapshot.last_name
+    ].filter(Boolean).join(" ") || application.username || "Job seeker";
+    const job = application.job || {};
+
+    return (
+        <div
+            className="modal-backdrop-custom"
+            role="presentation"
+            onMouseDown={event => {
+                if (event.target === event.currentTarget) onClose();
+            }}
+        >
+            <section
+                className="application-review-modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="application-review-title"
+            >
+                <div className="modal-header-custom">
+                    <div>
+                        <span className="review-modal-eyebrow">APPLICATION REVIEW</span>
+                        <h4 id="application-review-title">Review applicant</h4>
+                        <p>{job.title || "Listing removed"} · {job.company || "Company unavailable"}</p>
+                    </div>
+                    <button
+                        className="close-btn"
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close application review"
+                    >
+                        <i className="bi bi-x-lg"></i>
+                    </button>
+                </div>
+
+                <div className="review-candidate-summary">
+                    <div className="review-candidate-avatar">
+                        {applicantName.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                        <strong>{applicantName}</strong>
+                        <span>{snapshot.email || application.username || "Email unavailable"}</span>
+                    </div>
+                </div>
+
+                <div className="review-details-grid">
+                    <div>
+                        <span>Education</span>
+                        <strong>
+                            {snapshot.education_level || "Not recorded"}
+                            {snapshot.institution ? ` · ${snapshot.institution}` : ""}
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Skills</span>
+                        <strong>
+                            {snapshot.skills?.length ? snapshot.skills.join(", ") : "Not recorded"}
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Applied</span>
+                        <strong>
+                            {application.applied_at
+                                ? new Date(application.applied_at).toLocaleDateString()
+                                : "Date unavailable"}
+                        </strong>
+                    </div>
+                    <div>
+                        <span>Current status</span>
+                        <strong>{application.status}</strong>
+                    </div>
+                </div>
+
+                <ApplicationAdminControls
+                    key={`${application.id}-${application.status}`}
+                    application={application}
+                    onSubmit={onStatusChange}
+                    onDownloadResume={onResumeDownload}
+                    onCancel={onClose}
+                />
+
+                {application.history?.length > 0 && (
+                    <section className="review-history">
+                        <h5>Status history</h5>
+                        <ol className="application-timeline">
+                            {application.history.map((entry, index) => (
+                                <li key={`${application.id}-${index}`}>
+                                    <strong>{entry.status}</strong>
+                                    <span>{new Date(entry.created_at).toLocaleString()}</span>
+                                    {entry.note && <p>{entry.note}</p>}
+                                </li>
+                            ))}
+                        </ol>
+                    </section>
+                )}
+            </section>
+        </div>
+    );
+}
+
+function ApplicationAdminControls({
+    application,
+    onSubmit,
+    onDownloadResume,
+    onCancel
+}) {
     const [status, setStatus] = useState(application.status);
     const [note, setNote] = useState("");
-    const [interviewAt, setInterviewAt] = useState(
-        application.interview_at
-            ? new Date(application.interview_at).toISOString().slice(0, 16)
-            : ""
-    );
+    const [interviewAt, setInterviewAt] = useState(() => {
+        if (!application.interview_at) return "";
+        const date = new Date(application.interview_at);
+        const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return localDate.toISOString().slice(0, 16);
+    });
     const [interviewDetails, setInterviewDetails] = useState(
         application.interview_details || ""
     );
     const [offerLetter, setOfferLetter] = useState(application.offer_letter_text || "");
     const [saving, setSaving] = useState(false);
+    const isScheduledStage = [
+        "Round 1 Scheduled",
+        "Round 2 Scheduled",
+        "Interview Scheduled"
+    ].includes(status);
+    const supportsScheduleDetails = [
+        "Round 1 Scheduled",
+        "Round 2 Scheduled",
+        "Interview Scheduled",
+        "Interview"
+    ].includes(status);
 
     const submit = async event => {
         event.preventDefault();
+        if (isScheduledStage && !interviewAt) return;
         setSaving(true);
         try {
             const review = { status };
             if (note.trim()) review.note = note.trim();
 
-            if ([
-                "Round 1 Scheduled",
-                "Round 2 Scheduled",
-                "Interview Scheduled",
-                "Interview"
-            ].includes(status)) {
+            if (supportsScheduleDetails) {
                 if (interviewAt) {
                     review.interview_at = new Date(interviewAt).toISOString();
                 }
@@ -245,68 +361,90 @@ function ApplicationAdminControls({ application, onSubmit, onDownloadResume }) {
     };
 
     return (
-        <form className="application-review-form" onSubmit={submit}>
-            <label>
-                Status
-                <select value={status} onChange={event => setStatus(event.target.value)}>
-                    {STATUSES.map(value => <option key={value} value={value}>{value}</option>)}
-                </select>
-            </label>
-            {[
-                "Round 1 Scheduled",
-                "Round 2 Scheduled",
-                "Interview Scheduled",
-                "Interview"
-            ].includes(status) && (
-                <>
-                    <label>
-                        Round / interview date and time
-                        <input
-                            type="datetime-local"
-                            value={interviewAt}
-                            onChange={event => setInterviewAt(event.target.value)}
-                        />
-                    </label>
-                    <label className="wide">
-                        Round / interview details and meeting instructions
-                        <textarea
-                            rows="2"
-                            value={interviewDetails}
-                            onChange={event => setInterviewDetails(event.target.value)}
-                        />
-                    </label>
-                </>
+        <form className="application-review-form review-modal-form" onSubmit={submit}>
+            <div className="review-form-section">
+                <h5>Hiring stage</h5>
+                <label>
+                    Application status
+                    <select value={status} onChange={event => setStatus(event.target.value)}>
+                        {STATUSES.map(value => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                </label>
+            </div>
+            {supportsScheduleDetails && (
+                <div className="review-form-section">
+                    <h5>Round / interview schedule</h5>
+                    <div className="review-form-grid">
+                        <label>
+                            Date and time {isScheduledStage && <span className="required-mark">Required</span>}
+                            <input
+                                type="datetime-local"
+                                value={interviewAt}
+                                required={isScheduledStage}
+                                onChange={event => setInterviewAt(event.target.value)}
+                            />
+                        </label>
+                        <label>
+                            Meeting details
+                            <textarea
+                                rows="2"
+                                value={interviewDetails}
+                                onChange={event => setInterviewDetails(event.target.value)}
+                                placeholder="Add the interview format, location, or meeting link"
+                            />
+                        </label>
+                    </div>
+                </div>
             )}
             {["Offer Extended", "Offer Accepted"].includes(status) && (
-                <label className="wide">
-                    Offer letter details
+                <div className="review-form-section">
+                    <h5>Offer details</h5>
+                    <label>
+                        Offer letter
+                        <textarea
+                            rows="4"
+                            value={offerLetter}
+                            onChange={event => setOfferLetter(event.target.value)}
+                            placeholder="Enter the offer details to share with the candidate"
+                        />
+                    </label>
+                </div>
+            )}
+            <div className="review-form-section">
+                <h5>Candidate communication</h5>
+                <label>
+                    Update note <span className="label-hint">(visible to the candidate)</span>
                     <textarea
-                        rows="3"
-                        value={offerLetter}
-                        onChange={event => setOfferLetter(event.target.value)}
+                        rows="2"
+                        value={note}
+                        onChange={event => setNote(event.target.value)}
+                        placeholder="Share a brief update about this decision"
                     />
                 </label>
-            )}
-            <label className="wide">
-                Update note (visible in status history)
-                <input value={note} onChange={event => setNote(event.target.value)} />
-            </label>
-            <div className="resume-review">
-                {application.resume_available ? (
-                    <button
-                        className="btn-cancel"
-                        type="button"
-                        onClick={() => onDownloadResume(application)}
-                    >
-                        <i className="bi bi-download"></i> Download resume
-                    </button>
-                ) : (
-                    <span>No resume attached</span>
-                )}
             </div>
-            <button className="btn-primary-custom" type="submit" disabled={saving}>
-                {saving ? "Saving…" : "Save review"}
-            </button>
+            <div className="review-form-footer">
+                <div className="resume-review">
+                    {application.resume_available ? (
+                        <button
+                            className="btn-cancel"
+                            type="button"
+                            onClick={() => onDownloadResume(application)}
+                        >
+                            <i className="bi bi-download"></i> Download resume
+                        </button>
+                    ) : (
+                        <span>No resume was attached to this application.</span>
+                    )}
+                </div>
+                <div className="review-form-actions">
+                    <button className="btn-cancel" type="button" onClick={onCancel}>
+                        Cancel
+                    </button>
+                    <button className="btn-primary-custom" type="submit" disabled={saving}>
+                        {saving ? "Saving…" : "Save review"}
+                    </button>
+                </div>
+            </div>
         </form>
     );
 }

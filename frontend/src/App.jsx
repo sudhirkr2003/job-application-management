@@ -47,7 +47,14 @@ function errorMessage(error, fallback) {
     const data = error.response?.data;
     if (!data) return fallback;
     if (typeof data === "string") return data;
-    return Object.values(data).flat().join(" ");
+    const message = Object.values(data).flat().join(" ");
+    if (
+        message.includes("Only application status can be changed here.")
+        || message.includes("Only application review fields can be changed here.")
+    ) {
+        return "Your Django API is out of date. Restart Django from this project, then retry. Round scheduling requires the latest backend.";
+    }
+    return message || fallback;
 }
 
 function viewFromPath(pathname, isAdmin) {
@@ -88,7 +95,6 @@ function App({ user, onLogout }) {
     const [jobFormOpen, setJobFormOpen] = useState(false);
     const [jobForm, setJobForm] = useState(EMPTY_JOB);
     const [savingJob, setSavingJob] = useState(false);
-    const [expandedApplicationId, setExpandedApplicationId] = useState(null);
 
     const requestViewData = useCallback(async view => {
         if (view === "dashboard") {
@@ -148,6 +154,10 @@ function App({ user, onLogout }) {
             setLoading(false);
         }
     }, [activeView, applyViewData, requestViewData]);
+
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [activeView]);
 
     useEffect(() => {
         let isActive = true;
@@ -530,7 +540,19 @@ function App({ user, onLogout }) {
                     </button>
                 </header>
 
-                {error && <div className="alert alert-danger mt-3" role="alert">{error}</div>}
+                {error && (
+                    <div
+                        className={`alert mt-3 ${error.startsWith("Your Django API is out of date.")
+                            ? "alert-warning"
+                            : "alert-danger"}`}
+                        role="alert"
+                    >
+                        {error.startsWith("Your Django API is out of date.") && (
+                            <strong>Backend update required. </strong>
+                        )}
+                        {error}
+                    </div>
+                )}
                 {notice && <div className="alert alert-success mt-3" role="status">{notice}</div>}
 
                 {loading ? (
@@ -586,12 +608,6 @@ function App({ user, onLogout }) {
                                 setStatusFilter={setStatusFilter}
                                 onStatusChange={changeApplicationStatus}
                                 onResumeDownload={handleResumeDownload}
-                                expandedApplicationId={expandedApplicationId}
-                                onToggleReview={applicationId => {
-                                    setExpandedApplicationId(current =>
-                                        current === applicationId ? null : applicationId
-                                    );
-                                }}
                                 selectedJobTitle={selectedJobTitle}
                                 onClearJobFilter={() => navigateTo("applications")}
                             />

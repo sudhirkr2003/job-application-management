@@ -1155,6 +1155,178 @@ button, input, select, textarea {
     font-size: 11px;
 }
 
+.application-review-modal {
+    width: min(760px, 100%);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    margin: auto;
+    padding: 28px;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 24px 80px rgba(13, 27, 54, .24);
+}
+
+.application-review-modal .modal-header-custom {
+    margin-bottom: 18px;
+}
+
+.review-modal-eyebrow {
+    display: block;
+    margin-bottom: 8px;
+    color: #6478d9;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1.1px;
+}
+
+.review-candidate-summary {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid #e8ebf2;
+    border-radius: 11px;
+    background: #f9faff;
+}
+
+.review-candidate-avatar {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 auto;
+    place-items: center;
+    border-radius: 50%;
+    background: #e8edff;
+    color: #526ff2;
+    font-size: 17px;
+    font-weight: 750;
+}
+
+.review-candidate-summary strong,
+.review-candidate-summary span {
+    display: block;
+}
+
+.review-candidate-summary strong {
+    color: #26344c;
+    font-size: 14px;
+}
+
+.review-candidate-summary span {
+    margin-top: 4px;
+    color: #8993a7;
+    font-size: 11px;
+}
+
+.review-details-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 14px 0 4px;
+}
+
+.review-details-grid > div {
+    min-width: 0;
+    padding: 11px 12px;
+    border: 1px solid #edf0f5;
+    border-radius: 9px;
+}
+
+.review-details-grid span,
+.review-details-grid strong {
+    display: block;
+}
+
+.review-details-grid span {
+    margin-bottom: 5px;
+    color: #8993a7;
+    font-size: 10px;
+}
+
+.review-details-grid strong {
+    overflow-wrap: anywhere;
+    color: #34425b;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.review-modal-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin-top: 8px;
+    padding: 0;
+    background: transparent;
+}
+
+.review-form-section {
+    display: grid;
+    gap: 11px;
+    padding: 17px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.review-form-section h5,
+.review-history h5 {
+    margin: 0;
+    color: #26344c;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.review-modal-form .review-form-section label {
+    width: 100%;
+    color: #526078;
+    font-size: 11px;
+}
+
+.review-modal-form .review-form-grid {
+    display: grid;
+    grid-template-columns: minmax(190px, .8fr) minmax(0, 1.2fr);
+    gap: 12px;
+}
+
+.review-modal-form .review-form-grid label {
+    min-width: 0;
+}
+
+.review-modal-form .required-mark,
+.review-modal-form .label-hint {
+    color: #8993a7;
+    font-size: 10px;
+    font-weight: 400;
+}
+
+.review-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-top: 17px;
+}
+
+.review-form-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 9px;
+}
+
+.review-history {
+    margin-top: 19px;
+    padding-top: 16px;
+    border-top: 1px solid #edf0f5;
+}
+
+.review-history .application-timeline {
+    flex-wrap: wrap;
+    margin-top: 11px;
+}
+
+.review-action {
+    padding: 8px 11px;
+    font-size: 11px;
+}
+
 @media (max-width: 1100px) {
     .careertrack-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1222,6 +1394,24 @@ button, input, select, textarea {
 
     .resume-file-picker {
         max-width: none;
+    }
+
+    .application-review-modal {
+        padding: 18px;
+    }
+
+    .review-details-grid,
+    .review-modal-form .review-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .review-form-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .review-form-actions {
+        justify-content: flex-end;
     }
 
     .application-timeline {
