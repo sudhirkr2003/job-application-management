@@ -49,6 +49,42 @@ class JobApplicationApiTests(APITestCase):
         )
         self.assertEqual(duplicate_response.status_code, 400)
 
+        self.client.force_authenticate(self.other_seeker)
+        other_user_response = self.client.post(
+            "/api/applications/",
+            {"job_id": self.job.id},
+            format="json",
+        )
+        self.assertEqual(other_user_response.status_code, 201)
+
+        inactive_job = Job.objects.create(
+            title="Inactive Engineer",
+            company="Example Technologies",
+            location="Bengaluru",
+            is_active=False,
+        )
+        inactive_response = self.client.post(
+            "/api/applications/",
+            {"job_id": inactive_job.id},
+            format="json",
+        )
+        self.assertEqual(inactive_response.status_code, 400)
+
+    def test_deleting_job_preserves_application_history(self):
+        application = JobApplication.objects.create(
+            user=self.seeker,
+            job=self.job,
+        )
+
+        self.job.delete()
+
+        application.refresh_from_db()
+        self.assertIsNone(application.job)
+        self.client.force_authenticate(self.seeker)
+        response = self.client.get("/api/applications/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data[0]["job"])
+
     def test_applications_are_scoped_to_owner_but_admin_can_view_all(self):
         JobApplication.objects.create(user=self.seeker, job=self.job)
         second_job = Job.objects.create(

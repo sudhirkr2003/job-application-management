@@ -76,7 +76,10 @@ class ApplicationStatusSerializer(serializers.ModelSerializer):
         fields = ["status"]
 
     def to_internal_value(self, data):
-        unexpected_fields = set(data) - {"status"}
+        if not hasattr(data, "keys"):
+            return super().to_internal_value(data)
+
+        unexpected_fields = set(data.keys()) - {"status"}
         if unexpected_fields:
             raise serializers.ValidationError(
                 {"non_field_errors": ["Only application status can be changed here."]}
