@@ -6,6 +6,10 @@ from accounts.storage import PrivateResumeStorage
 
 
 class JobApplication(models.Model):
+    class InterviewMode(models.TextChoices):
+        VIRTUAL = "virtual", "Virtual"
+        IN_PERSON = "in_person", "In person"
+
     class Status(models.TextChoices):
         APPLIED = "Applied", "Applied"
         UNDER_REVIEW = "Under Review", "Under Review"
@@ -49,6 +53,13 @@ class JobApplication(models.Model):
         storage=PrivateResumeStorage(),
     )
     interview_at = models.DateTimeField(null=True, blank=True)
+    interview_mode = models.CharField(
+        max_length=10,
+        choices=InterviewMode.choices,
+        blank=True,
+    )
+    meeting_url = models.URLField(max_length=500, blank=True)
+    interview_address = models.TextField(blank=True)
     interview_details = models.TextField(blank=True)
     offer_letter_text = models.TextField(blank=True)
 

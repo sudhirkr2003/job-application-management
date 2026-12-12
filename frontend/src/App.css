@@ -1086,6 +1086,23 @@ button, input, select, textarea {
     margin: 8px 0 0;
 }
 
+.interview-schedule {
+    padding: 14px;
+    border: 1px solid #dce5f2;
+    border-radius: 9px;
+    background: #f6f9ff;
+    color: #34425b;
+}
+
+.interview-schedule p {
+    margin: 8px 0 0;
+}
+
+.interview-schedule a {
+    display: inline-block;
+    margin-top: 10px;
+}
+
 .compact-empty {
     min-height: 120px;
 }

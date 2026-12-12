@@ -2,6 +2,12 @@ import { Fragment, useEffect, useState } from "react";
 
 import { STATUSES } from "../constants";
 
+const SCHEDULED_STATUSES = [
+    "Round 1 Scheduled",
+    "Round 2 Scheduled",
+    "Interview Scheduled"
+];
+
 function MyApplicationsPage({
     applications,
     isAdmin,
@@ -102,6 +108,7 @@ function ApplicationTable({ applications, isAdmin, onReview }) {
                 <tbody>
                     {applications.map(application => {
                         const job = application.job || {};
+                        const isScheduled = SCHEDULED_STATUSES.includes(application.status);
                         return (
                             <Fragment key={application.id}>
                                 <tr>
@@ -153,6 +160,57 @@ function ApplicationTable({ applications, isAdmin, onReview }) {
                                         </td>
                                     )}
                                 </tr>
+                                {!isAdmin && isScheduled && (
+                                    application.interview_at
+                                    || application.meeting_url
+                                    || application.interview_address
+                                    || application.interview_details
+                                ) && (
+                                    <tr>
+                                        <td colSpan="5">
+                                            <div className="interview-schedule">
+                                                <strong>{application.status} details</strong>
+                                                {application.interview_at && (
+                                                    <p>
+                                                        <strong>Date and time:</strong>{" "}
+                                                        {new Date(application.interview_at).toLocaleString()}
+                                                    </p>
+                                                )}
+                                                <p>
+                                                    <strong>Format:</strong>{" "}
+                                                    {application.interview_mode === "virtual"
+                                                        ? "Virtual"
+                                                        : application.interview_mode === "in_person"
+                                                        ? "In person"
+                                                        : "Not specified"}
+                                                </p>
+                                                {application.interview_mode === "virtual"
+                                                    && application.meeting_url && (
+                                                        <a
+                                                            href={application.meeting_url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                        >
+                                                            Join virtual interview
+                                                        </a>
+                                                    )}
+                                                {application.interview_mode === "in_person"
+                                                    && application.interview_address && (
+                                                        <p>
+                                                            <strong>Address:</strong>{" "}
+                                                            {application.interview_address}
+                                                        </p>
+                                                    )}
+                                                {application.interview_details && (
+                                                    <p>
+                                                        <strong>Additional details:</strong>{" "}
+                                                        {application.interview_details}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
                                 {!isAdmin && application.offer_letter_text && (
                                     <tr>
                                         <td colSpan="5">
@@ -274,6 +332,30 @@ function ApplicationReviewModal({
                         <span>Current status</span>
                         <strong>{application.status}</strong>
                     </div>
+                    {application.interview_mode && (
+                        <div>
+                            <span>Interview format</span>
+                            <strong>
+                                {application.interview_mode === "virtual" ? "Virtual" : "In person"}
+                            </strong>
+                        </div>
+                    )}
+                    {application.meeting_url && (
+                        <div>
+                            <span>Meeting URL</span>
+                            <strong>
+                                <a href={application.meeting_url} target="_blank" rel="noopener noreferrer">
+                                    Open meeting link
+                                </a>
+                            </strong>
+                        </div>
+                    )}
+                    {application.interview_address && (
+                        <div>
+                            <span>Interview address</span>
+                            <strong>{application.interview_address}</strong>
+                        </div>
+                    )}
                 </div>
 
                 <ApplicationAdminControls
@@ -320,14 +402,17 @@ function ApplicationAdminControls({
     const [interviewDetails, setInterviewDetails] = useState(
         application.interview_details || ""
     );
+    const [interviewMode, setInterviewMode] = useState(
+        application.interview_mode || ""
+    );
+    const [meetingUrl, setMeetingUrl] = useState(application.meeting_url || "");
+    const [interviewAddress, setInterviewAddress] = useState(
+        application.interview_address || ""
+    );
     const [offerLetter, setOfferLetter] = useState(application.offer_letter_text || "");
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
-    const isScheduledStage = [
-        "Round 1 Scheduled",
-        "Round 2 Scheduled",
-        "Interview Scheduled"
-    ].includes(status);
+    const isScheduledStage = SCHEDULED_STATUSES.includes(status);
     const supportsScheduleDetails = [
         "Round 1 Scheduled",
         "Round 2 Scheduled",
@@ -337,7 +422,17 @@ function ApplicationAdminControls({
 
     const submit = async event => {
         event.preventDefault();
-        if (isScheduledStage && !interviewAt) return;
+        if (
+            isScheduledStage
+            && (
+                !interviewAt
+                || !interviewMode
+                || (interviewMode === "virtual" && !meetingUrl.trim())
+                || (interviewMode === "in_person" && !interviewAddress.trim())
+            )
+        ) {
+            return;
+        }
         setSaving(true);
         setSaveError("");
         try {
@@ -347,6 +442,15 @@ function ApplicationAdminControls({
             if (supportsScheduleDetails) {
                 if (interviewAt) {
                     review.interview_at = new Date(interviewAt).toISOString();
+                }
+                if (interviewMode) {
+                    review.interview_mode = interviewMode;
+                    review.meeting_url = interviewMode === "virtual"
+                        ? meetingUrl.trim()
+                        : "";
+                    review.interview_address = interviewMode === "in_person"
+                        ? interviewAddress.trim()
+                        : "";
                 }
                 if (interviewDetails.trim()) {
                     review.interview_details = interviewDetails.trim();
@@ -394,12 +498,48 @@ function ApplicationAdminControls({
                             />
                         </label>
                         <label>
-                            Meeting details
+                            Interview format
+                            <select
+                                value={interviewMode}
+                                required={isScheduledStage}
+                                onChange={event => setInterviewMode(event.target.value)}
+                            >
+                                <option value="">Choose a format</option>
+                                <option value="virtual">Virtual</option>
+                                <option value="in_person">In person</option>
+                            </select>
+                        </label>
+                        {interviewMode === "virtual" && (
+                            <label>
+                                Meeting URL {isScheduledStage && <span className="required-mark">Required</span>}
+                                <input
+                                    type="url"
+                                    value={meetingUrl}
+                                    required={isScheduledStage}
+                                    onChange={event => setMeetingUrl(event.target.value)}
+                                    placeholder="https://..."
+                                />
+                            </label>
+                        )}
+                        {interviewMode === "in_person" && (
+                            <label>
+                                Interview address {isScheduledStage && <span className="required-mark">Required</span>}
+                                <textarea
+                                    rows="2"
+                                    value={interviewAddress}
+                                    required={isScheduledStage}
+                                    onChange={event => setInterviewAddress(event.target.value)}
+                                    placeholder="Enter the full interview venue address"
+                                />
+                            </label>
+                        )}
+                        <label>
+                            Additional meeting details
                             <textarea
                                 rows="2"
                                 value={interviewDetails}
                                 onChange={event => setInterviewDetails(event.target.value)}
-                                placeholder="Add the interview format, location, or meeting link"
+                                placeholder="Add instructions or other details for the candidate"
                             />
                         </label>
                     </div>

@@ -45,6 +45,9 @@ class JobApplicationSerializer(serializers.ModelSerializer):
     candidate_snapshot = serializers.JSONField(read_only=True)
     history = ApplicationStatusHistorySerializer(many=True, read_only=True)
     interview_at = serializers.DateTimeField(read_only=True)
+    interview_mode = serializers.CharField(read_only=True)
+    meeting_url = serializers.URLField(read_only=True)
+    interview_address = serializers.CharField(read_only=True)
     interview_details = serializers.CharField(read_only=True)
     offer_letter_text = serializers.CharField(read_only=True)
     resume_available = serializers.SerializerMethodField()
@@ -63,6 +66,9 @@ class JobApplicationSerializer(serializers.ModelSerializer):
             "candidate_snapshot",
             "resume_available",
             "interview_at",
+            "interview_mode",
+            "meeting_url",
+            "interview_address",
             "interview_details",
             "offer_letter_text",
             "history",
@@ -139,12 +145,49 @@ class ApplicationStatusSerializer(serializers.ModelSerializer):
             "status",
             "note",
             "interview_at",
+            "interview_mode",
+            "meeting_url",
+            "interview_address",
             "interview_details",
             "offer_letter_text",
         ]
 
     def validate(self, attrs):
         status_value = attrs.get("status", self.instance.status)
+        interview_mode = attrs.get(
+            "interview_mode",
+            self.instance.interview_mode,
+        )
+        scheduled_statuses = {
+            JobApplication.Status.ROUND_1_SCHEDULED,
+            JobApplication.Status.ROUND_2_SCHEDULED,
+            JobApplication.Status.INTERVIEW_SCHEDULED,
+        }
+        if status_value in scheduled_statuses:
+            if attrs.get("interview_at", self.instance.interview_at) is None:
+                raise serializers.ValidationError(
+                    {"interview_at": "A date and time are required when scheduling."}
+                )
+            if not interview_mode:
+                raise serializers.ValidationError(
+                    {"interview_mode": "Choose virtual or in-person for this round."}
+                )
+            if interview_mode == JobApplication.InterviewMode.VIRTUAL:
+                if not attrs.get("meeting_url", self.instance.meeting_url):
+                    raise serializers.ValidationError(
+                        {"meeting_url": "A meeting URL is required for virtual rounds."}
+                    )
+                attrs["interview_address"] = ""
+            elif not attrs.get(
+                "interview_address",
+                self.instance.interview_address,
+            ).strip():
+                raise serializers.ValidationError(
+                    {"interview_address": "An address is required for in-person rounds."}
+                )
+            else:
+                attrs["meeting_url"] = ""
+
         if attrs.get("offer_letter_text") and status_value not in (
             JobApplication.Status.OFFER_EXTENDED,
             JobApplication.Status.OFFER_ACCEPTED,
@@ -178,6 +221,9 @@ class ApplicationStatusSerializer(serializers.ModelSerializer):
             "status",
             "note",
             "interview_at",
+            "interview_mode",
+            "meeting_url",
+            "interview_address",
             "interview_details",
             "offer_letter_text",
         }

@@ -223,6 +223,8 @@ class JobApplicationApiTests(APITestCase):
             {
                 "status": "Interview Scheduled",
                 "interview_at": "2026-12-20T14:00:00Z",
+                "interview_mode": "virtual",
+                "meeting_url": "https://meet.example.com/interview",
                 "interview_details": "Video interview",
                 "note": "The candidate passed initial screening.",
             },
@@ -231,6 +233,11 @@ class JobApplicationApiTests(APITestCase):
         self.assertEqual(interview.status_code, 200)
         application = JobApplication.objects.get(pk=application_id)
         self.assertEqual(application.interview_details, "Video interview")
+        self.assertEqual(application.interview_mode, "virtual")
+        self.assertEqual(
+            application.meeting_url,
+            "https://meet.example.com/interview",
+        )
         self.assertEqual(application.history.count(), 2)
         self.assertEqual(
             application.history.order_by("created_at", "id").last().note,
@@ -298,20 +305,89 @@ class JobApplicationApiTests(APITestCase):
             {
                 "status": "Round 1 Scheduled",
                 "interview_at": "2026-12-20T14:00:00Z",
+                "interview_mode": "virtual",
+                "meeting_url": "https://meet.example.com/round-one",
                 "interview_details": "Technical screening",
             },
             format="json",
         )
         self.assertEqual(first_round.status_code, 200)
         self.assertEqual(first_round.data["status"], "Round 1 Scheduled")
+        self.assertEqual(first_round.data["meeting_url"], "https://meet.example.com/round-one")
+
+        self.client.force_authenticate(self.seeker)
+        candidate_applications = self.client.get("/api/applications/")
+        self.assertEqual(candidate_applications.status_code, 200)
+        self.assertEqual(
+            candidate_applications.data[0]["meeting_url"],
+            "https://meet.example.com/round-one",
+        )
+        self.client.force_authenticate(self.admin)
 
         second_round = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {
+                "status": "Round 2 Scheduled",
+                "interview_at": "2026-12-22T14:00:00Z",
+                "interview_mode": "in_person",
+                "interview_address": "100 Main Street, Bengaluru",
+            },
+            format="json",
+        )
+        self.assertEqual(second_round.status_code, 200)
+        self.assertEqual(second_round.data["status"], "Round 2 Scheduled")
+        self.assertEqual(second_round.data["interview_mode"], "in_person")
+        self.assertEqual(second_round.data["interview_address"], "100 Main Street, Bengaluru")
+        self.assertEqual(second_round.data["meeting_url"], "")
+
+        self.client.force_authenticate(self.seeker)
+        candidate_applications = self.client.get("/api/applications/")
+        self.assertEqual(candidate_applications.status_code, 200)
+        self.assertEqual(
+            candidate_applications.data[0]["interview_address"],
+            "100 Main Street, Bengaluru",
+        )
+        self.client.force_authenticate(self.admin)
+
+        completed_round = self.client.patch(
             f"/api/applications/{application.id}/",
             {"status": "Round 2 Completed"},
             format="json",
         )
-        self.assertEqual(second_round.status_code, 200)
-        self.assertEqual(second_round.data["status"], "Round 2 Completed")
+        self.assertEqual(completed_round.status_code, 200)
+        self.assertEqual(completed_round.data["status"], "Round 2 Completed")
+
+    def test_scheduled_round_requires_mode_and_matching_location(self):
+        application = JobApplication.objects.create(
+            user=self.seeker,
+            job=self.job,
+        )
+        self.client.force_authenticate(self.admin)
+        url = f"/api/applications/{application.id}/"
+        schedule = {
+            "status": "Round 1 Scheduled",
+            "interview_at": "2026-12-20T14:00:00Z",
+        }
+
+        missing_mode = self.client.patch(url, schedule, format="json")
+        self.assertEqual(missing_mode.status_code, 400)
+        self.assertIn("interview_mode", missing_mode.data)
+
+        missing_url = self.client.patch(
+            url,
+            {**schedule, "interview_mode": "virtual"},
+            format="json",
+        )
+        self.assertEqual(missing_url.status_code, 400)
+        self.assertIn("meeting_url", missing_url.data)
+
+        missing_address = self.client.patch(
+            url,
+            {**schedule, "interview_mode": "in_person"},
+            format="json",
+        )
+        self.assertEqual(missing_address.status_code, 400)
+        self.assertIn("interview_address", missing_address.data)
 
     def test_admin_cannot_apply_and_job_seekers_cannot_edit_or_delete_applications(self):
         self.client.force_authenticate(self.admin)
