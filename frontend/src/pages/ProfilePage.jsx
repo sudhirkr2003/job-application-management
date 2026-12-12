@@ -77,8 +77,7 @@ function ProfilePage({ user, profile, onSave, onResumeUpload }) {
             )}
             <form className="resume-upload-form" onSubmit={submitResume}>
                 <div>
-                    <strong>Resume</strong>
-                    <RequiredMark />
+                    <strong>Resume <RequiredMark /></strong>
                     <span>
                         {profile.has_resume
                             ? `Uploaded: ${profile.resume_filename}`
@@ -108,15 +107,15 @@ function ProfilePage({ user, profile, onSave, onResumeUpload }) {
                 </p>
                 <div className="form-grid">
                     <label className="form-group-custom">
-                        Phone number <RequiredMark />
+                        <span className="form-field-label">Phone number <RequiredMark /></span>
                         <input name="phone_number" value={form.phone_number} onChange={handleChange} required />
                     </label>
                     <label className="form-group-custom">
-                        Location <RequiredMark />
+                        <span className="form-field-label">Location <RequiredMark /></span>
                         <input name="location" value={form.location} onChange={handleChange} required />
                     </label>
                     <label className="form-group-custom">
-                        Highest education <RequiredMark />
+                        <span className="form-field-label">Highest education <RequiredMark /></span>
                         <select name="education_level" value={form.education_level} onChange={handleChange} required>
                             <option value="">Select education</option>
                             {EDUCATION_LEVELS.map(([value, label]) => (
@@ -125,15 +124,15 @@ function ProfilePage({ user, profile, onSave, onResumeUpload }) {
                         </select>
                     </label>
                     <label className="form-group-custom">
-                        Passing year <RequiredMark />
+                        <span className="form-field-label">Passing year <RequiredMark /></span>
                         <input type="number" min="1900" max="2100" name="passing_year" value={form.passing_year} onChange={handleChange} required />
                     </label>
                     <label className="form-group-custom">
-                        Field of study <RequiredMark />
+                        <span className="form-field-label">Field of study <RequiredMark /></span>
                         <input name="field_of_study" value={form.field_of_study} onChange={handleChange} required />
                     </label>
                     <label className="form-group-custom">
-                        Institution <RequiredMark />
+                        <span className="form-field-label">Institution <RequiredMark /></span>
                         <input name="institution" value={form.institution} onChange={handleChange} required />
                     </label>
                     <label className="form-group-custom">
@@ -141,7 +140,9 @@ function ProfilePage({ user, profile, onSave, onResumeUpload }) {
                         <input type="number" min="0" max="100" name="years_experience" value={form.years_experience} onChange={handleChange} />
                     </label>
                     <label className="form-group-custom full-width">
-                        Skills <RequiredMark /> <span>(comma-separated)</span>
+                        <span className="form-field-label">
+                            Skills <RequiredMark /> <span>(comma-separated)</span>
+                        </span>
                         <input name="skills" value={form.skills} onChange={handleChange} required placeholder="Python, SQL, React" />
                     </label>
                     <label className="form-group-custom full-width">

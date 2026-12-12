@@ -1008,7 +1008,14 @@ button, input, select, textarea {
     color: #43506a;
 }
 
-.candidate-profile-form .form-group-custom span {
+.candidate-profile-form .form-field-label {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    font-weight: inherit;
+}
+
+.candidate-profile-form .form-field-label > span:not(.required-mark) {
     font-weight: 400;
 }
 
