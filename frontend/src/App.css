@@ -1099,6 +1099,62 @@ button, input, select, textarea {
     font-size: 12px;
 }
 
+.resume-upload-form {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0 24px;
+    padding: 15px;
+    border: 1px solid #e8ebf2;
+    border-radius: 9px;
+    background: #f9faff;
+}
+
+.resume-upload-form > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12px;
+}
+
+.resume-upload-form > div span {
+    overflow-wrap: anywhere;
+    color: #8993a7;
+    font-size: 11px;
+}
+
+.resume-file-picker {
+    position: relative;
+    max-width: 220px;
+    overflow: hidden;
+    padding: 10px 12px;
+    border: 1px solid #e1e6ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #526078;
+    cursor: pointer;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.resume-file-picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.resume-review {
+    display: flex;
+    align-items: center;
+    color: #8993a7;
+    font-size: 11px;
+}
+
 @media (max-width: 1100px) {
     .careertrack-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1157,6 +1213,15 @@ button, input, select, textarea {
 
     .application-review-form .wide {
         grid-column: auto;
+    }
+
+    .resume-upload-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .resume-file-picker {
+        max-width: none;
     }
 
     .application-timeline {

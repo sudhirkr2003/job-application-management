@@ -30,6 +30,13 @@ export const signInWithGoogle = credential =>
 export const getCurrentUser = () => api.get("/auth/me/");
 export const getCandidateProfile = () => api.get("/auth/profile/");
 export const updateCandidateProfile = data => api.patch("/auth/profile/", data);
+export const uploadCandidateResume = file => {
+    const formData = new FormData();
+    formData.append("resume", file);
+    return api.post("/auth/profile/resume/", formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+    });
+};
 export const getUsers = () => api.get("/auth/users/");
 export const logout = () => {
     localStorage.removeItem("access_token");
@@ -45,5 +52,7 @@ export const getApplications = () => api.get("/applications/");
 export const createApplication = data => api.post("/applications/", data);
 export const updateApplicationStatus = (id, data) =>
     api.patch(`/applications/${id}/`, data);
+export const downloadApplicationResume = id =>
+    api.get(`/applications/${id}/resume/`, { responseType: "blob" });
 
 export default api;
