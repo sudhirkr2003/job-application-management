@@ -49,7 +49,11 @@ Job seekers complete **My Profile** with contact information, education, passing
 
 Each job can define minimum education, passing-year limits, required skills, and experience. The jobs API reports eligibility to authenticated candidates, and the application API independently enforces the same criteria. Each application stores a snapshot of the candidate's profile at submission time.
 
-Administrators can move applications through **Applied**, **Under Review**, **Shortlisted**, **Interview Scheduled**, **Interview**, **Offer Extended**, **Offer Accepted**, **Selected**, **Rejected**, and **Withdrawn**. Interview scheduling details, offer-letter text, and a timestamped status history are visible to the applicant and authorized administrators.
+Administrators can move applications through **Applied**, **Under Review**, **Shortlisted**, **Round 1 Scheduled**, **Round 1 Completed**, **Round 2 Scheduled**, **Round 2 Completed**, **Interview Scheduled**, **Interview**, **Offer Extended**, **Offer Accepted**, **Selected**, **Rejected**, and **Withdrawn**. Interview scheduling details, offer-letter text, and a timestamped status history are visible to the applicant and authorized administrators.
+
+The admin application table includes a **Manage** action per applicant. Job management includes **See applicants** for each listing and opens a filtered applicant view. Hiring stages include Round 1 and Round 2 scheduled/completed statuses, with scheduling details available for scheduled rounds.
+
+Authenticated frontend pages have browser routes: `/dashboard`, `/jobs` for job seekers, `/manage-jobs` for admins, `/applications`, `/profile`, and `/users` for admins. Applicant views can be filtered by job with `/applications?job=<job-id>`. Back/forward navigation and direct refresh are supported; production hosting should serve the frontend entry point for these routes.
 
 ## API
 

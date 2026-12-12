@@ -50,9 +50,30 @@ function errorMessage(error, fallback) {
     return Object.values(data).flat().join(" ");
 }
 
+function viewFromPath(pathname, isAdmin) {
+    const path = pathname.replace(/\/+$/, "") || "/";
+    if (path === "/dashboard") return "dashboard";
+    if (path === "/applications") return "applications";
+    if (path === "/jobs" && !isAdmin) return "jobs";
+    if (path === "/manage-jobs" && isAdmin) return "jobs";
+    if (path === "/profile" && !isAdmin) return "profile";
+    if (path === "/users" && isAdmin) return "users";
+    return "dashboard";
+}
+
+function pathForView(view, isAdmin) {
+    if (view === "jobs") return isAdmin ? "/manage-jobs" : "/jobs";
+    return `/${view}`;
+}
+
 function App({ user, onLogout }) {
     const isAdmin = Boolean(user.is_staff);
-    const [activeView, setActiveView] = useState("dashboard");
+    const [activeView, setActiveView] = useState(
+        () => viewFromPath(window.location.pathname, isAdmin)
+    );
+    const [selectedJobId, setSelectedJobId] = useState(
+        () => new URLSearchParams(window.location.search).get("job") || ""
+    );
     const [jobs, setJobs] = useState([]);
     const [applications, setApplications] = useState([]);
     const [registeredUsers, setRegisteredUsers] = useState([]);
@@ -67,6 +88,7 @@ function App({ user, onLogout }) {
     const [jobFormOpen, setJobFormOpen] = useState(false);
     const [jobForm, setJobForm] = useState(EMPTY_JOB);
     const [savingJob, setSavingJob] = useState(false);
+    const [expandedApplicationId, setExpandedApplicationId] = useState(null);
 
     const requestViewData = useCallback(async view => {
         if (view === "dashboard") {
@@ -82,12 +104,12 @@ function App({ user, onLogout }) {
             };
         }
         if (view === "jobs") {
-            const jobsResponse = await getJobs();
-            const jobsData = responseItems(jobsResponse.data);
-            if (isAdmin) return { jobs: jobsData };
-            const applicationsResponse = await getApplications();
+            const [jobsResponse, applicationsResponse] = await Promise.all([
+                getJobs(),
+                getApplications()
+            ]);
             return {
-                jobs: jobsData,
+                jobs: responseItems(jobsResponse.data),
                 applications: responseItems(applicationsResponse.data)
             };
         }
@@ -149,9 +171,45 @@ function App({ user, onLogout }) {
         };
     }, [activeView, applyViewData, requestViewData]);
 
-    const navigateTo = view => {
+    useEffect(() => {
+        const path = pathForView(activeView, isAdmin);
+        const query = activeView === "applications" && selectedJobId
+            ? `?job=${encodeURIComponent(selectedJobId)}`
+            : "";
+        const nextUrl = `${path}${query}`;
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+            window.history.replaceState(null, "", nextUrl);
+        }
+    }, [activeView, isAdmin, selectedJobId]);
+
+    useEffect(() => {
+        const handlePopState = () => {
+            const view = viewFromPath(window.location.pathname, isAdmin);
+            if (activeView !== view) setLoading(true);
+            setActiveView(view);
+            setSelectedJobId(
+                view === "applications"
+                    ? new URLSearchParams(window.location.search).get("job") || ""
+                    : ""
+            );
+            setSearch("");
+            setError("");
+            setNotice("");
+        };
+        window.addEventListener("popstate", handlePopState);
+        return () => window.removeEventListener("popstate", handlePopState);
+    }, [activeView, isAdmin]);
+
+    const navigateTo = (view, jobId = "") => {
+        const nextJobId = view === "applications" && jobId ? String(jobId) : "";
+        const query = nextJobId ? `?job=${encodeURIComponent(nextJobId)}` : "";
+        const nextUrl = `${pathForView(view, isAdmin)}${query}`;
+        if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+            window.history.pushState(null, "", nextUrl);
+        }
         if (view !== activeView) setLoading(true);
         setActiveView(view);
+        setSelectedJobId(nextJobId);
         setSearch("");
         setError("");
         setNotice("");
@@ -184,14 +242,33 @@ function App({ user, onLogout }) {
             ].some(value => value?.toLowerCase().includes(query));
             const matchesStatus =
                 statusFilter === "All" || application.status === statusFilter;
-            return matchesSearch && matchesStatus;
+            const matchesJob =
+                !selectedJobId || String(job.id) === selectedJobId;
+            return matchesSearch && matchesStatus && matchesJob;
         });
-    }, [applications, search, statusFilter]);
+    }, [applications, search, statusFilter, selectedJobId]);
 
     const appliedJobIds = useMemo(
         () => new Set(applications.map(application => application.job?.id)),
         [applications]
     );
+
+    const applicantCounts = useMemo(() => {
+        const counts = new Map();
+        applications.forEach(application => {
+            const jobId = application.job?.id;
+            if (jobId !== undefined && jobId !== null) {
+                counts.set(jobId, (counts.get(jobId) || 0) + 1);
+            }
+        });
+        return counts;
+    }, [applications]);
+
+    const selectedJobTitle = jobs.find(job => String(job.id) === selectedJobId)?.title
+        || applications.find(application =>
+            String(application.job?.id) === selectedJobId
+        )?.job?.title
+        || "";
 
     const displayName = user.first_name
         ? `${user.first_name} ${user.last_name || ""}`.trim()
@@ -386,7 +463,12 @@ function App({ user, onLogout }) {
             ["My Applications", applications.length, "bi-file-earmark-text", "purple"],
             ["Shortlisted", applications.filter(item => item.status === "Shortlisted").length, "bi-person-check", "cyan"],
             ["Interviews", applications.filter(item =>
-                ["Interview Scheduled", "Interview"].includes(item.status)
+                [
+                    "Round 1 Scheduled",
+                    "Round 2 Scheduled",
+                    "Interview Scheduled",
+                    "Interview"
+                ].includes(item.status)
             ).length, "bi-people", "green"]
         ];
 
@@ -472,12 +554,14 @@ function App({ user, onLogout }) {
                             isAdmin ? (
                                 <ManageJobsPage
                                     jobs={filteredJobs}
+                                    applicantCounts={applicantCounts}
                                     search={search}
                                     setSearch={setSearch}
                                     onAdd={() => openJobForm(null)}
                                     onEdit={openJobForm}
                                     onToggle={toggleJobStatus}
                                     onDelete={removeJob}
+                                    onViewApplicants={job => navigateTo("applications", job.id)}
                                 />
                             ) : (
                                 <BrowseJobsPage
@@ -502,6 +586,14 @@ function App({ user, onLogout }) {
                                 setStatusFilter={setStatusFilter}
                                 onStatusChange={changeApplicationStatus}
                                 onResumeDownload={handleResumeDownload}
+                                expandedApplicationId={expandedApplicationId}
+                                onToggleReview={applicationId => {
+                                    setExpandedApplicationId(current =>
+                                        current === applicationId ? null : applicationId
+                                    );
+                                }}
+                                selectedJobTitle={selectedJobTitle}
+                                onClearJobFilter={() => navigateTo("applications")}
                             />
                         )}
                         {activeView === "users" && isAdmin && (

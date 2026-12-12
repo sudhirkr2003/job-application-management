@@ -1,4 +1,14 @@
-function ManageJobsPage({ jobs, search, setSearch, onAdd, onEdit, onToggle, onDelete }) {
+function ManageJobsPage({
+    jobs,
+    applicantCounts,
+    search,
+    setSearch,
+    onAdd,
+    onEdit,
+    onToggle,
+    onDelete,
+    onViewApplicants
+}) {
     return (
         <section className="applications-section">
             <div className="section-heading">
@@ -24,7 +34,10 @@ function ManageJobsPage({ jobs, search, setSearch, onAdd, onEdit, onToggle, onDe
             <div className="table-responsive">
                 <table className="table application-table">
                     <thead>
-                        <tr><th>JOB</th><th>LOCATION</th><th>TYPE</th><th>STATUS</th><th>ACTIONS</th></tr>
+                        <tr>
+                            <th>JOB</th><th>LOCATION</th><th>TYPE</th><th>STATUS</th>
+                            <th>APPLICANTS</th><th>ACTIONS</th>
+                        </tr>
                     </thead>
                     <tbody>
                         {jobs.map(job => (
@@ -39,6 +52,15 @@ function ManageJobsPage({ jobs, search, setSearch, onAdd, onEdit, onToggle, onDe
                                     <span className={`status-badge ${job.is_active ? "selected" : "rejected"}`}>
                                         {job.is_active ? "Active" : "Inactive"}
                                     </span>
+                                </td>
+                                <td>
+                                    <button
+                                        className="btn btn-sm btn-outline-primary"
+                                        type="button"
+                                        onClick={() => onViewApplicants(job)}
+                                    >
+                                        See applicants ({applicantCounts.get(job.id) || 0})
+                                    </button>
                                 </td>
                                 <td>
                                     <div className="admin-actions">

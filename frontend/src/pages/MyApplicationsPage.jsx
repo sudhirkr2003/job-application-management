@@ -10,7 +10,11 @@ function MyApplicationsPage({
     statusFilter,
     setStatusFilter,
     onStatusChange,
-    onResumeDownload
+    onResumeDownload,
+    expandedApplicationId,
+    onToggleReview,
+    selectedJobTitle,
+    onClearJobFilter
 }) {
     return (
         <section className="applications-section" id="applications">
@@ -18,11 +22,18 @@ function MyApplicationsPage({
                 <div>
                     <h4>{isAdmin ? "Applications received" : "My Applications"}</h4>
                     <p>
-                        {isAdmin
+                        {selectedJobTitle
+                            ? `Applicants for ${selectedJobTitle}. Review each candidate and manage their hiring stage.`
+                            : isAdmin
                             ? "Review candidate profiles and manage each hiring stage."
                             : "Track each application from submission through the hiring decision."}
                     </p>
                 </div>
+                {selectedJobTitle && (
+                    <button className="btn-cancel" type="button" onClick={onClearJobFilter}>
+                        Show all applications
+                    </button>
+                )}
             </div>
             <div className="toolbar">
                 <label className="search-box">
@@ -50,6 +61,8 @@ function MyApplicationsPage({
                     isAdmin={isAdmin}
                     onStatusChange={onStatusChange}
                     onResumeDownload={onResumeDownload}
+                    expandedApplicationId={expandedApplicationId}
+                    onToggleReview={onToggleReview}
                 />
             ) : (
                 <div className="empty-state">
@@ -71,7 +84,9 @@ function ApplicationTable({
     applications,
     isAdmin,
     onStatusChange,
-    onResumeDownload
+    onResumeDownload,
+    expandedApplicationId,
+    onToggleReview
 }) {
     return (
         <div className="table-responsive">
@@ -80,6 +95,7 @@ function ApplicationTable({
                     <tr>
                         {isAdmin && <th>APPLICANT</th>}
                         <th>JOB</th><th>COMPANY</th><th>LOCATION</th><th>APPLIED</th><th>STATUS</th>
+                        {isAdmin && <th>ACTION</th>}
                     </tr>
                 </thead>
                 <tbody>
@@ -91,8 +107,13 @@ function ApplicationTable({
                                     {isAdmin && (
                                         <td>
                                             <strong>
-                                                {application.candidate_snapshot?.first_name}{" "}
-                                                {application.candidate_snapshot?.last_name}
+                                                {[
+                                                    application.candidate_snapshot?.first_name,
+                                                    application.candidate_snapshot?.last_name
+                                                ].filter(Boolean).join(" ")
+                                                    || application.username
+                                                    || application.candidate_snapshot?.email
+                                                    || "Job seeker"}
                                             </strong>
                                             <small className="table-subtext">
                                                 {application.candidate_snapshot?.email || application.username}
@@ -118,11 +139,26 @@ function ApplicationTable({
                                             {application.status}
                                         </span>
                                     </td>
+                                    {isAdmin && (
+                                        <td>
+                                            <button
+                                                className="btn btn-sm btn-outline-primary"
+                                                type="button"
+                                                aria-expanded={expandedApplicationId === application.id}
+                                                onClick={() => onToggleReview(application.id)}
+                                            >
+                                                {expandedApplicationId === application.id
+                                                    ? "Close"
+                                                    : "Manage"}
+                                            </button>
+                                        </td>
+                                    )}
                                 </tr>
-                                {isAdmin && (
+                                {isAdmin && expandedApplicationId === application.id && (
                                     <tr>
-                                        <td colSpan="6">
+                                        <td colSpan="7">
                                             <ApplicationAdminControls
+                                                key={`${application.id}-${application.status}`}
                                                 application={application}
                                                 onSubmit={onStatusChange}
                                                 onDownloadResume={onResumeDownload}
@@ -142,7 +178,7 @@ function ApplicationTable({
                                 )}
                                 {application.history?.length > 0 && (
                                     <tr>
-                                        <td colSpan={isAdmin ? 6 : 5}>
+                                        <td colSpan={isAdmin ? 7 : 5}>
                                             <ol className="application-timeline">
                                                 {application.history.map((entry, index) => (
                                                     <li key={`${application.id}-${index}`}>
@@ -182,13 +218,27 @@ function ApplicationAdminControls({ application, onSubmit, onDownloadResume }) {
         event.preventDefault();
         setSaving(true);
         try {
-            await onSubmit(application, {
-                status,
-                note,
-                interview_at: interviewAt ? new Date(interviewAt).toISOString() : null,
-                interview_details: interviewDetails,
-                offer_letter_text: offerLetter
-            });
+            const review = { status };
+            if (note.trim()) review.note = note.trim();
+
+            if ([
+                "Round 1 Scheduled",
+                "Round 2 Scheduled",
+                "Interview Scheduled",
+                "Interview"
+            ].includes(status)) {
+                if (interviewAt) {
+                    review.interview_at = new Date(interviewAt).toISOString();
+                }
+                if (interviewDetails.trim()) {
+                    review.interview_details = interviewDetails.trim();
+                }
+            }
+
+            if (["Offer Extended", "Offer Accepted"].includes(status) && offerLetter.trim()) {
+                review.offer_letter_text = offerLetter.trim();
+            }
+            await onSubmit(application, review);
         } finally {
             setSaving(false);
         }
@@ -202,10 +252,15 @@ function ApplicationAdminControls({ application, onSubmit, onDownloadResume }) {
                     {STATUSES.map(value => <option key={value} value={value}>{value}</option>)}
                 </select>
             </label>
-            {["Interview Scheduled", "Interview"].includes(status) && (
+            {[
+                "Round 1 Scheduled",
+                "Round 2 Scheduled",
+                "Interview Scheduled",
+                "Interview"
+            ].includes(status) && (
                 <>
                     <label>
-                        Interview date and time
+                        Round / interview date and time
                         <input
                             type="datetime-local"
                             value={interviewAt}
@@ -213,7 +268,7 @@ function ApplicationAdminControls({ application, onSubmit, onDownloadResume }) {
                         />
                     </label>
                     <label className="wide">
-                        Interview details / meeting instructions
+                        Round / interview details and meeting instructions
                         <textarea
                             rows="2"
                             value={interviewDetails}
