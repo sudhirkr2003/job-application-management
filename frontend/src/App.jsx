@@ -394,8 +394,15 @@ function App({ user, onLogout }) {
             await updateApplicationStatus(application.id, data);
             await loadData("applications");
             setNotice(`Application #${application.id} updated.`);
+            return { success: true };
         } catch (requestError) {
-            setError(errorMessage(requestError, "Unable to update application status."));
+            return {
+                success: false,
+                message: errorMessage(
+                    requestError,
+                    "Unable to update application status."
+                )
+            };
         }
     };
 

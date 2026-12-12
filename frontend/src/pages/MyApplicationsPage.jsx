@@ -322,6 +322,7 @@ function ApplicationAdminControls({
     );
     const [offerLetter, setOfferLetter] = useState(application.offer_letter_text || "");
     const [saving, setSaving] = useState(false);
+    const [saveError, setSaveError] = useState("");
     const isScheduledStage = [
         "Round 1 Scheduled",
         "Round 2 Scheduled",
@@ -338,6 +339,7 @@ function ApplicationAdminControls({
         event.preventDefault();
         if (isScheduledStage && !interviewAt) return;
         setSaving(true);
+        setSaveError("");
         try {
             const review = { status };
             if (note.trim()) review.note = note.trim();
@@ -354,7 +356,14 @@ function ApplicationAdminControls({
             if (["Offer Extended", "Offer Accepted"].includes(status) && offerLetter.trim()) {
                 review.offer_letter_text = offerLetter.trim();
             }
-            await onSubmit(application, review);
+            const result = await onSubmit(application, review);
+            if (result?.success) {
+                onCancel();
+            } else {
+                setSaveError(
+                    result?.message || "Unable to update application status."
+                );
+            }
         } finally {
             setSaving(false);
         }
@@ -410,6 +419,7 @@ function ApplicationAdminControls({
                     </label>
                 </div>
             )}
+            {saveError && <div className="alert alert-danger mt-3" role="alert">{saveError}</div>}
             <div className="review-form-section">
                 <h5>Candidate communication</h5>
                 <label>
