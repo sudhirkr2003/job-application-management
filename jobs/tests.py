@@ -59,3 +59,52 @@ class JobApiTests(APITestCase):
         self.client.force_authenticate(self.admin)
         response = self.client.get("/api/jobs/")
         self.assertEqual(len(response.data), 2)
+
+    def test_job_listing_reports_eligibility_from_profile_and_job_criteria(self):
+        self.active_job.minimum_education = "bachelors"
+        self.active_job.minimum_passing_year = 2018
+        self.active_job.required_skills = ["Python", "SQL"]
+        self.active_job.minimum_experience_years = 2
+        self.active_job.save()
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get("/api/jobs/")
+        self.assertFalse(response.data[0]["is_eligible"])
+
+        profile = self.user.candidate_profile
+        profile.phone_number = "555-0100"
+        profile.location = "Bengaluru"
+        profile.education_level = "bachelors"
+        profile.field_of_study = "Computer Science"
+        profile.institution = "Example University"
+        profile.passing_year = 2022
+        profile.skills = ["Python", "SQL"]
+        profile.years_experience = 2
+        profile.save()
+
+        response = self.client.get("/api/jobs/")
+        self.assertTrue(response.data[0]["is_eligible"])
+        self.assertEqual(response.data[0]["eligibility_reasons"], [])
+
+        profile.skills = ["Python"]
+        profile.save()
+        response = self.client.get("/api/jobs/")
+        self.assertFalse(response.data[0]["is_eligible"])
+        self.assertIn("SQL", response.data[0]["eligibility_reasons"][0])
+
+    def test_job_eligibility_year_range_must_be_ordered(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.post(
+            "/api/jobs/",
+            {
+                "title": "Engineer",
+                "company": "Example",
+                "location": "Bengaluru",
+                "minimum_passing_year": 2025,
+                "maximum_passing_year": 2020,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("maximum_passing_year", response.data)

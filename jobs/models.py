@@ -1,5 +1,7 @@
 from django.db import models
 
+from accounts.choices import EducationLevel
+
 
 class Job(models.Model):
     class JobType(models.TextChoices):
@@ -20,6 +22,17 @@ class Job(models.Model):
         blank=True,
         default="",
     )
+    minimum_education = models.CharField(
+        max_length=20,
+        choices=EducationLevel.choices,
+        blank=True,
+        default="",
+    )
+    minimum_passing_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    maximum_passing_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    required_skills = models.JSONField(default=list, blank=True)
+    minimum_experience_years = models.PositiveSmallIntegerField(default=0)
+    eligibility_notes = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

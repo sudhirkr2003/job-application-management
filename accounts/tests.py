@@ -1,5 +1,10 @@
+import os
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
+
+from .models import CandidateProfile
 
 User = get_user_model()
 
@@ -21,6 +26,7 @@ class AccountApiTests(APITestCase):
         user = User.objects.get(username="new-seeker")
         self.assertFalse(user.is_staff)
         self.assertNotIn("password", response.data)
+        self.assertTrue(CandidateProfile.objects.filter(user=user).exists())
 
     def test_registration_rejects_duplicate_email_case_insensitively(self):
         User.objects.create_user(
@@ -63,6 +69,77 @@ class AccountApiTests(APITestCase):
         self.assertEqual(profile.status_code, 200)
         self.assertEqual(profile.data["username"], "seeker")
         self.assertFalse(profile.data["is_staff"])
+        self.assertIn("missing_required_fields", profile.data["candidate_profile"])
+
+    def test_candidate_profile_requires_education_and_normalizes_skills(self):
+        user = User.objects.create_user(
+            username="seeker",
+            password="Secure-Test-Password-8",
+        )
+        self.client.force_authenticate(user)
+
+        response = self.client.patch(
+            "/api/auth/profile/",
+            {
+                "phone_number": "555-0100",
+                "location": "Bengaluru",
+                "education_level": "bachelors",
+                "field_of_study": "Computer Science",
+                "institution": "Example University",
+                "passing_year": 2022,
+                "skills": ["Python", " python ", "SQL"],
+                "years_experience": 2,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["skills"], ["Python", "SQL"])
+        self.assertEqual(response.data["missing_required_fields"], [])
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_creates_normal_account_from_verified_identity(
+        self,
+        verify_token,
+    ):
+        verify_token.return_value = {
+            "email": "google.seeker@example.com",
+            "email_verified": True,
+            "given_name": "Google",
+            "family_name": "Seeker",
+        }
+        with patch.dict(os.environ, {"GOOGLE_OAUTH_CLIENT_ID": "test-client-id"}):
+            response = self.client.post(
+                "/api/auth/google/",
+                {"credential": "valid-google-id-token"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 200)
+        user = User.objects.get(email="google.seeker@example.com")
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(response.data["user"]["first_name"], "Google")
+        self.assertTrue(CandidateProfile.objects.filter(user=user).exists())
+
+    @patch("accounts.views.id_token.verify_oauth2_token")
+    def test_google_sign_in_rejects_unverified_email(
+        self,
+        verify_token,
+    ):
+        verify_token.return_value = {
+            "email": "unverified@example.com",
+            "email_verified": False,
+        }
+        with patch.dict(os.environ, {"GOOGLE_OAUTH_CLIENT_ID": "test-client-id"}):
+            response = self.client.post(
+                "/api/auth/google/",
+                {"credential": "validly-signed-unverified-email"},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(User.objects.filter(email="unverified@example.com").exists())
 
     def test_user_listing_is_admin_only(self):
         response = self.client.get("/api/auth/users/")

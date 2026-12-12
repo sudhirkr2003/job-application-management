@@ -6,10 +6,15 @@ from django.utils import timezone
 class JobApplication(models.Model):
     class Status(models.TextChoices):
         APPLIED = "Applied", "Applied"
+        UNDER_REVIEW = "Under Review", "Under Review"
         SHORTLISTED = "Shortlisted", "Shortlisted"
+        INTERVIEW_SCHEDULED = "Interview Scheduled", "Interview Scheduled"
         INTERVIEW = "Interview", "Interview"
+        OFFER_EXTENDED = "Offer Extended", "Offer Extended"
+        OFFER_ACCEPTED = "Offer Accepted", "Offer Accepted"
         SELECTED = "Selected", "Selected"
         REJECTED = "Rejected", "Rejected"
+        WITHDRAWN = "Withdrawn", "Withdrawn"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -26,11 +31,15 @@ class JobApplication(models.Model):
         blank=True,
     )
     status = models.CharField(
-        max_length=20,
+        max_length=24,
         choices=Status.choices,
         default=Status.APPLIED,
     )
     applied_at = models.DateTimeField(default=timezone.now)
+    candidate_snapshot = models.JSONField(default=dict)
+    interview_at = models.DateTimeField(null=True, blank=True)
+    interview_details = models.TextField(blank=True)
+    offer_letter_text = models.TextField(blank=True)
 
     class Meta:
         db_table = "jobs_jobapplication"
@@ -44,3 +53,27 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.user or 'Unknown user'} — {self.job or 'Deleted job'}"
+
+
+class ApplicationStatusHistory(models.Model):
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="history",
+    )
+    status = models.CharField(max_length=24, choices=JobApplication.Status.choices)
+    note = models.TextField(blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="application_status_changes",
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.application_id}: {self.status}"

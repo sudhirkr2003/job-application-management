@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
+from .models import CandidateProfile
+
 User = get_user_model()
 
 
@@ -41,6 +43,8 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 
 class UserSerializer(serializers.ModelSerializer):
+    candidate_profile = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
@@ -51,5 +55,68 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "is_staff",
             "date_joined",
+            "candidate_profile",
         ]
         read_only_fields = fields
+
+    def get_candidate_profile(self, user):
+        profile, _ = CandidateProfile.objects.get_or_create(user=user)
+        return CandidateProfileSerializer(profile).data
+
+
+class CandidateProfileSerializer(serializers.ModelSerializer):
+    missing_required_fields = serializers.SerializerMethodField()
+    years_experience = serializers.IntegerField(
+        min_value=0,
+        max_value=100,
+        required=False,
+    )
+
+    class Meta:
+        model = CandidateProfile
+        fields = [
+            "phone_number",
+            "location",
+            "education_level",
+            "field_of_study",
+            "institution",
+            "passing_year",
+            "skills",
+            "years_experience",
+            "professional_summary",
+            "linkedin_url",
+            "portfolio_url",
+            "missing_required_fields",
+            "updated_at",
+        ]
+        read_only_fields = ["missing_required_fields", "updated_at"]
+        extra_kwargs = {
+            "skills": {"required": False},
+            "years_experience": {"required": False},
+        }
+
+    def validate_skills(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Skills must be a list.")
+        normalized = []
+        seen = set()
+        for skill in value:
+            skill = skill.strip()
+            if skill and skill.casefold() not in seen:
+                normalized.append(skill)
+                seen.add(skill.casefold())
+        return normalized
+
+    def validate_passing_year(self, value):
+        if value is not None and not 1900 <= value <= 2100:
+            raise serializers.ValidationError(
+                "Passing year must be between 1900 and 2100."
+            )
+        return value
+
+    def get_missing_required_fields(self, profile):
+        return profile.missing_required_fields()
+
+
+class GoogleTokenSerializer(serializers.Serializer):
+    credential = serializers.CharField()

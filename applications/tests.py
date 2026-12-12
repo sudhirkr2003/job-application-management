@@ -1,4 +1,7 @@
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
 from jobs.models import Job
@@ -28,6 +31,17 @@ class JobApplicationApiTests(APITestCase):
             company="Example Technologies",
             location="Bengaluru",
         )
+        for candidate in (self.seeker, self.other_seeker):
+            profile = candidate.candidate_profile
+            profile.phone_number = "555-0100"
+            profile.location = "Bengaluru"
+            profile.education_level = "bachelors"
+            profile.field_of_study = "Computer Science"
+            profile.institution = "Example University"
+            profile.passing_year = 2022
+            profile.skills = ["Python", "SQL"]
+            profile.years_experience = 2
+            profile.save()
 
     def test_apply_now_creates_for_authenticated_user_and_blocks_duplicates(self):
         self.client.force_authenticate(self.seeker)
@@ -40,6 +54,11 @@ class JobApplicationApiTests(APITestCase):
         self.assertEqual(first_response.status_code, 201)
         self.assertEqual(first_response.data["status"], "Applied")
         self.assertEqual(first_response.data["job"]["id"], self.job.id)
+        self.assertEqual(
+            first_response.data["candidate_snapshot"]["institution"],
+            "Example University",
+        )
+        self.assertEqual(first_response.data["history"][0]["status"], "Applied")
         self.assertEqual(JobApplication.objects.count(), 1)
 
         duplicate_response = self.client.post(
@@ -137,6 +156,82 @@ class JobApplicationApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         application.refresh_from_db()
         self.assertEqual(application.status, "Shortlisted")
+        self.assertEqual(application.history.count(), 1)
+
+    def test_application_requires_eligibility_and_tracks_interview_and_offer(self):
+        self.job.minimum_education = "masters"
+        self.job.required_skills = ["Python"]
+        self.job.save()
+        self.client.force_authenticate(self.seeker)
+
+        rejected = self.client.post(
+            "/api/applications/",
+            {"job_id": self.job.id},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("eligibility", rejected.data)
+
+        self.job.minimum_education = "bachelors"
+        self.job.save()
+        created = self.client.post(
+            "/api/applications/",
+            {"job_id": self.job.id},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        application_id = created.data["id"]
+
+        self.client.force_authenticate(self.admin)
+        interview = self.client.patch(
+            f"/api/applications/{application_id}/",
+            {
+                "status": "Interview Scheduled",
+                "interview_at": "2026-12-20T14:00:00Z",
+                "interview_details": "Video interview",
+                "note": "The candidate passed initial screening.",
+            },
+            format="json",
+        )
+        self.assertEqual(interview.status_code, 200)
+        application = JobApplication.objects.get(pk=application_id)
+        self.assertEqual(application.interview_details, "Video interview")
+        self.assertEqual(application.history.count(), 2)
+        self.assertEqual(
+            application.history.order_by("created_at", "id").last().note,
+            "The candidate passed initial screening.",
+        )
+
+        offer = self.client.patch(
+            f"/api/applications/{application_id}/",
+            {
+                "status": "Offer Extended",
+                "offer_letter_text": "We are pleased to offer you the role.",
+            },
+            format="json",
+        )
+        self.assertEqual(offer.status_code, 200)
+        self.client.force_authenticate(self.seeker)
+        detail = self.client.get(f"/api/applications/{application_id}/")
+        self.assertEqual(
+            detail.data["offer_letter_text"],
+            "We are pleased to offer you the role.",
+        )
+
+    def test_application_requires_completed_candidate_profile(self):
+        profile = self.seeker.candidate_profile
+        profile.skills = []
+        profile.save()
+        self.client.force_authenticate(self.seeker)
+
+        response = self.client.post(
+            "/api/applications/",
+            {"job_id": self.job.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("missing_profile_fields", response.data)
 
     def test_admin_cannot_apply_and_job_seekers_cannot_edit_or_delete_applications(self):
         self.client.force_authenticate(self.admin)
@@ -166,3 +261,69 @@ class JobApplicationApiTests(APITestCase):
             self.client.delete(f"/api/applications/{application.id}/").status_code,
             405,
         )
+
+
+class ApplicationHistoryMigrationTests(TransactionTestCase):
+    migrate_from = [
+        ("applications", "0002_jobapplication_job_relationship"),
+        ("jobs", "0003_job_model_and_application_state"),
+    ]
+    migrate_to = [
+        ("applications", "0003_jobapplication_candidate_snapshot_and_more"),
+        ("jobs", "0004_job_eligibility_notes_job_maximum_passing_year_and_more"),
+    ]
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.migrate_from)
+        old_apps = executor.loader.project_state(self.migrate_from).apps
+        User = old_apps.get_model("auth", "User")
+        Job = old_apps.get_model("jobs", "Job")
+        JobApplication = old_apps.get_model("applications", "JobApplication")
+        user = User.objects.create(
+            username="legacy-applicant",
+            email="legacy@example.com",
+            first_name="Legacy",
+            last_name="Applicant",
+            password="!",
+        )
+        job = Job.objects.create(
+            title="Legacy Engineer",
+            company="Legacy Company",
+            location="Bengaluru",
+            is_active=False,
+        )
+        application = JobApplication.objects.create(
+            user_id=user.pk,
+            job_id=job.pk,
+            status="Shortlisted",
+        )
+        self.application_id = application.pk
+
+        MigrationExecutor(connection).migrate(self.migrate_to)
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+        super().tearDown()
+
+    def test_existing_application_data_is_kept_and_history_is_backfilled(self):
+        apps = MigrationExecutor(connection).loader.project_state(
+            self.migrate_to
+        ).apps
+        JobApplication = apps.get_model("applications", "JobApplication")
+        ApplicationStatusHistory = apps.get_model(
+            "applications",
+            "ApplicationStatusHistory",
+        )
+        application = JobApplication.objects.get(pk=self.application_id)
+        history = ApplicationStatusHistory.objects.get(
+            application_id=self.application_id
+        )
+
+        self.assertEqual(application.job.title, "Legacy Engineer")
+        self.assertEqual(application.status, "Shortlisted")
+        self.assertEqual(application.candidate_snapshot["email"], "legacy@example.com")
+        self.assertEqual(history.status, "Shortlisted")
+        self.assertEqual(history.created_at, application.applied_at)
