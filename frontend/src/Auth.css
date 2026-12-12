@@ -1,0 +1,126 @@
+
+.auth-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #f3f6fc;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 430px;
+    padding: 38px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 12px 45px rgba(30, 50, 90, 0.09);
+}
+
+.auth-brand {
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+.auth-brand-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 12px;
+    display: grid;
+    place-items: center;
+    background: #2563eb;
+    color: white;
+    border-radius: 14px;
+    font-size: 23px;
+}
+
+.auth-brand h2 {
+    font-size: 25px;
+    font-weight: 750;
+    color: #172554;
+}
+
+.auth-brand p,
+.auth-heading p {
+    color: #64748b;
+    font-size: 14px;
+}
+
+.auth-heading {
+    margin-bottom: 22px;
+}
+
+.auth-heading h3 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #172554;
+}
+
+.auth-card form label {
+    display: block;
+    margin: 15px 0 7px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #334155;
+}
+
+.auth-card form input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #dbe2ed;
+    border-radius: 9px;
+    outline: none;
+    font-size: 14px;
+}
+
+.auth-card form input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.auth-card form button {
+    width: 100%;
+    margin-top: 25px;
+    padding: 13px;
+    border: none;
+    border-radius: 9px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+}
+
+.auth-card form button:disabled {
+    opacity: 0.7;
+}
+
+.auth-switch {
+    margin-top: 23px;
+    text-align: center;
+    font-size: 14px;
+    color: #64748b;
+}
+
+.auth-switch button {
+    margin-left: 5px;
+    border: none;
+    background: none;
+    color: #2563eb;
+    font-weight: 700;
+}
+
+.auth-name-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 480px) {
+    .auth-card {
+        padding: 26px 21px;
+    }
+
+    .auth-name-fields {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+}
