@@ -1,4 +1,6 @@
 from django.db import IntegrityError, transaction
+from django.core.files.base import ContentFile
+from pathlib import Path
 from rest_framework import serializers
 from rest_framework.fields import CurrentUserDefault
 
@@ -45,6 +47,7 @@ class JobApplicationSerializer(serializers.ModelSerializer):
     interview_at = serializers.DateTimeField(read_only=True)
     interview_details = serializers.CharField(read_only=True)
     offer_letter_text = serializers.CharField(read_only=True)
+    resume_available = serializers.SerializerMethodField()
 
     class Meta:
         model = JobApplication
@@ -58,6 +61,7 @@ class JobApplicationSerializer(serializers.ModelSerializer):
             "status",
             "applied_at",
             "candidate_snapshot",
+            "resume_available",
             "interview_at",
             "interview_details",
             "offer_letter_text",
@@ -101,6 +105,11 @@ class JobApplicationSerializer(serializers.ModelSerializer):
                 validated_data["candidate_snapshot"] = (
                     profile.to_application_snapshot(user)
                 )
+                with profile.resume.open("rb") as resume_file:
+                    validated_data["resume"] = ContentFile(
+                        resume_file.read(),
+                        name=Path(profile.resume.name).name,
+                    )
                 application = super().create(validated_data)
                 ApplicationStatusHistory.objects.create(
                     application=application,
@@ -116,6 +125,9 @@ class JobApplicationSerializer(serializers.ModelSerializer):
                     {"job_id": "You have already applied for this job."}
                 )
             raise
+
+    def get_resume_available(self, application):
+        return bool(application.resume)
 
 
 class ApplicationStatusSerializer(serializers.ModelSerializer):

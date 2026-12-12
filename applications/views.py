@@ -1,3 +1,8 @@
+from pathlib import Path
+
+from django.http import FileResponse
+from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework import viewsets
 from rest_framework.permissions import IsAdminUser, IsAuthenticated
 
@@ -29,3 +34,19 @@ class JobApplicationViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=["get"], url_path="resume")
+    def download_resume(self, request, pk=None):
+        application = self.get_object()
+        if not application.resume:
+            raise NotFound("This application does not have a resume.")
+
+        response = FileResponse(
+            application.resume.open("rb"),
+            as_attachment=True,
+            filename=Path(application.resume.name).name,
+            content_type="application/octet-stream",
+        )
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

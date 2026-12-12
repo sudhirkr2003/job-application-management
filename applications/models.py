@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from accounts.storage import PrivateResumeStorage
+
 
 class JobApplication(models.Model):
     class Status(models.TextChoices):
@@ -37,6 +39,11 @@ class JobApplication(models.Model):
     )
     applied_at = models.DateTimeField(default=timezone.now)
     candidate_snapshot = models.JSONField(default=dict)
+    resume = models.FileField(
+        upload_to="application_resumes/%Y/%m/",
+        blank=True,
+        storage=PrivateResumeStorage(),
+    )
     interview_at = models.DateTimeField(null=True, blank=True)
     interview_details = models.TextField(blank=True)
     offer_letter_text = models.TextField(blank=True)

@@ -2,6 +2,7 @@ import os
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from .models import CandidateProfile
@@ -10,6 +11,12 @@ User = get_user_model()
 
 
 class AccountApiTests(APITestCase):
+    def tearDown(self):
+        for profile in CandidateProfile.objects.all():
+            if profile.resume:
+                profile.resume.delete(save=False)
+        super().tearDown()
+
     def test_registration_creates_a_normal_user_and_never_accepts_staff_role(self):
         response = self.client.post(
             "/api/auth/register/",
@@ -95,7 +102,40 @@ class AccountApiTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["skills"], ["Python", "SQL"])
-        self.assertEqual(response.data["missing_required_fields"], [])
+        self.assertEqual(response.data["missing_required_fields"], ["resume"])
+
+    def test_candidate_resume_upload_is_private_validated_and_required(self):
+        user = User.objects.create_user(
+            username="seeker",
+            password="Secure-Test-Password-8",
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/auth/profile/resume/",
+                {"resume": SimpleUploadedFile("resume.pdf", b"%PDF-1.7\ncontent")},
+                format="multipart",
+            ).status_code,
+            401,
+        )
+        self.client.force_authenticate(user)
+
+        invalid = self.client.post(
+            "/api/auth/profile/resume/",
+            {"resume": SimpleUploadedFile("resume.pdf", b"not a PDF")},
+            format="multipart",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        uploaded = self.client.post(
+            "/api/auth/profile/resume/",
+            {"resume": SimpleUploadedFile("candidate.pdf", b"%PDF-1.7\nresume")},
+            format="multipart",
+        )
+        self.assertEqual(uploaded.status_code, 200)
+        self.assertTrue(uploaded.data["has_resume"])
+        self.assertEqual(uploaded.data["resume_filename"], "candidate.pdf")
+        self.assertNotIn("resume", uploaded.data)
+        self.assertNotIn("resume", uploaded.data["missing_required_fields"])
 
     @patch("accounts.views.id_token.verify_oauth2_token")
     def test_google_sign_in_creates_normal_account_from_verified_identity(

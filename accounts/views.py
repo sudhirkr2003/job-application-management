@@ -8,14 +8,16 @@ from google.auth.exceptions import TransportError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2 import id_token
 from rest_framework import generics, status
-from rest_framework.response import Response
-from rest_framework.views import APIView
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework.views import APIView
 
 from .models import CandidateProfile
 from .serializers import (
     CandidateProfileSerializer,
+    CandidateResumeUploadSerializer,
     GoogleTokenSerializer,
     RegisterSerializer,
     UserSerializer,
@@ -44,6 +46,23 @@ class CandidateProfileView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         profile, _ = CandidateProfile.objects.get_or_create(user=self.request.user)
         return profile
+
+
+class CandidateResumeUploadView(generics.GenericAPIView):
+    serializer_class = CandidateResumeUploadSerializer
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile, _ = CandidateProfile.objects.get_or_create(user=request.user)
+        previous_name = profile.resume.name
+        uploaded_resume = serializer.validated_data["resume"]
+        profile.resume.save(uploaded_resume.name, uploaded_resume, save=True)
+        if previous_name and previous_name != profile.resume.name:
+            profile.resume.storage.delete(previous_name)
+        return Response(CandidateProfileSerializer(profile).data)
 
 
 class GoogleSignInView(APIView):

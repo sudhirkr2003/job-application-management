@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from .models import CandidateProfile
+from .resume_validation import validate_resume_upload
 
 User = get_user_model()
 
@@ -66,6 +67,8 @@ class UserSerializer(serializers.ModelSerializer):
 
 class CandidateProfileSerializer(serializers.ModelSerializer):
     missing_required_fields = serializers.SerializerMethodField()
+    has_resume = serializers.SerializerMethodField()
+    resume_filename = serializers.SerializerMethodField()
     years_experience = serializers.IntegerField(
         min_value=0,
         max_value=100,
@@ -82,6 +85,8 @@ class CandidateProfileSerializer(serializers.ModelSerializer):
             "institution",
             "passing_year",
             "skills",
+            "has_resume",
+            "resume_filename",
             "years_experience",
             "professional_summary",
             "linkedin_url",
@@ -114,8 +119,21 @@ class CandidateProfileSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def get_has_resume(self, profile):
+        return bool(profile.resume)
+
+    def get_resume_filename(self, profile):
+        return profile.resume.name.rsplit("/", 1)[-1] if profile.resume else ""
+
     def get_missing_required_fields(self, profile):
         return profile.missing_required_fields()
+
+
+class CandidateResumeUploadSerializer(serializers.Serializer):
+    resume = serializers.FileField()
+
+    def validate_resume(self, value):
+        return validate_resume_upload(value)
 
 
 class GoogleTokenSerializer(serializers.Serializer):

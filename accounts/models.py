@@ -1,7 +1,10 @@
+from pathlib import Path
+
 from django.conf import settings
 from django.db import models
 
 from .choices import EducationLevel
+from .storage import PrivateResumeStorage
 
 
 class CandidateProfile(models.Model):
@@ -21,6 +24,11 @@ class CandidateProfile(models.Model):
     institution = models.CharField(max_length=200, blank=True)
     passing_year = models.PositiveSmallIntegerField(null=True, blank=True)
     skills = models.JSONField(default=list, blank=True)
+    resume = models.FileField(
+        upload_to="candidate_resumes/%Y/%m/",
+        blank=True,
+        storage=PrivateResumeStorage(),
+    )
     years_experience = models.PositiveSmallIntegerField(default=0)
     professional_summary = models.TextField(blank=True)
     linkedin_url = models.URLField(blank=True)
@@ -39,6 +47,7 @@ class CandidateProfile(models.Model):
             "institution": self.institution,
             "passing_year": self.passing_year,
             "skills": self.skills,
+            "resume": self.resume,
         }
         return [
             field_name
@@ -58,6 +67,7 @@ class CandidateProfile(models.Model):
             "institution": self.institution,
             "passing_year": self.passing_year,
             "skills": list(self.skills),
+            "resume_name": Path(self.resume.name).name if self.resume else "",
             "years_experience": self.years_experience,
             "professional_summary": self.professional_summary,
             "linkedin_url": self.linkedin_url,

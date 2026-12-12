@@ -15,3 +15,4 @@ class JobApplicationAdmin(admin.ModelAdmin):
     list_filter = ("status", "applied_at")
     search_fields = ("user__username", "user__email", "job__title", "job__company")
     inlines = [ApplicationStatusHistoryInline]
+    exclude = ("resume",)

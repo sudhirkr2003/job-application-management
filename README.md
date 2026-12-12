@@ -45,7 +45,9 @@ Google sign-in uses Google Identity Services in the browser and verifies the ID 
 
 ## Candidate profiles and hiring workflow
 
-Job seekers complete **My Profile** with contact information, education, passing year, skills, and experience before applying. Each job can define minimum education, passing-year limits, required skills, and experience. The jobs API reports eligibility to authenticated candidates, and the application API independently enforces the same criteria. Each application stores a snapshot of the candidate's profile at submission time.
+Job seekers complete **My Profile** with contact information, education, passing year, skills, and experience before applying. Upload a PDF, DOC, or DOCX resume (maximum 5 MB) in the profile; the resume is stored privately, copied to each application at submission time, and only the candidate and administrators can retrieve it. The frontend loads data for the active page and separates dashboard, job browsing/management, applications, profile, and user-list views into dedicated components.
+
+Each job can define minimum education, passing-year limits, required skills, and experience. The jobs API reports eligibility to authenticated candidates, and the application API independently enforces the same criteria. Each application stores a snapshot of the candidate's profile at submission time.
 
 Administrators can move applications through **Applied**, **Under Review**, **Shortlisted**, **Interview Scheduled**, **Interview**, **Offer Extended**, **Offer Accepted**, **Selected**, **Rejected**, and **Withdrawn**. Interview scheduling details, offer-letter text, and a timestamped status history are visible to the applicant and authorized administrators.
 
@@ -59,11 +61,13 @@ Administrators can move applications through **Applied**, **Under Review**, **Sh
 | `POST` | `/api/auth/token/refresh/` | Public JWT refresh |
 | `GET` | `/api/auth/me/` | Authenticated |
 | `GET`, `PATCH` | `/api/auth/profile/` | Authenticated candidate profile |
+| `POST` | `/api/auth/profile/resume/` | Authenticated candidate; private resume upload |
 | `GET` | `/api/auth/users/` | Admin |
 | `GET` | `/api/jobs/`, `/api/jobs/{id}/` | Public; active listings only |
 | `POST`, `PUT`, `PATCH`, `DELETE` | `/api/jobs/`, `/api/jobs/{id}/` | Admin |
 | `POST` | `/api/applications/` | Authenticated job seeker |
 | `GET` | `/api/applications/` | Own applications; admins see all |
 | `PATCH` | `/api/applications/{id}/` | Admin; application status and review details |
+| `GET` | `/api/applications/{id}/resume/` | Application owner or admin; private resume download |
 
 Job listings support `search`, `location`, and `job_type` query parameters. Application creation accepts `{"job_id": <id>}`; the authenticated user and initial `Applied` status are set by the server.

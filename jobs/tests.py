@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from .models import Job
@@ -7,6 +8,12 @@ User = get_user_model()
 
 
 class JobApiTests(APITestCase):
+    def tearDown(self):
+        profile = self.user.candidate_profile
+        if profile.resume:
+            profile.resume.delete(save=False)
+        super().tearDown()
+
     def setUp(self):
         self.user = User.objects.create_user(
             username="seeker",
@@ -81,6 +88,11 @@ class JobApiTests(APITestCase):
         profile.skills = ["Python", "SQL"]
         profile.years_experience = 2
         profile.save()
+        profile.resume.save(
+            "candidate.pdf",
+            SimpleUploadedFile("candidate.pdf", b"%PDF-1.7\nresume"),
+            save=True,
+        )
 
         response = self.client.get("/api/jobs/")
         self.assertTrue(response.data[0]["is_eligible"])

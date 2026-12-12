@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -42,6 +43,24 @@ class JobApplicationApiTests(APITestCase):
             profile.skills = ["Python", "SQL"]
             profile.years_experience = 2
             profile.save()
+            profile.resume.save(
+                f"{candidate.username}.pdf",
+                SimpleUploadedFile(
+                    f"{candidate.username}.pdf",
+                    b"%PDF-1.7\ncandidate resume",
+                ),
+                save=True,
+            )
+
+    def tearDown(self):
+        for application in JobApplication.objects.all():
+            if application.resume:
+                application.resume.delete(save=False)
+        for candidate in (self.seeker, self.other_seeker, self.admin):
+            profile = candidate.candidate_profile
+            if profile.resume:
+                profile.resume.delete(save=False)
+        super().tearDown()
 
     def test_apply_now_creates_for_authenticated_user_and_blocks_duplicates(self):
         self.client.force_authenticate(self.seeker)
@@ -58,8 +77,24 @@ class JobApplicationApiTests(APITestCase):
             first_response.data["candidate_snapshot"]["institution"],
             "Example University",
         )
+        self.assertTrue(first_response.data["resume_available"])
+        self.assertEqual(
+            first_response.data["candidate_snapshot"]["resume_name"],
+            "seeker.pdf",
+        )
         self.assertEqual(first_response.data["history"][0]["status"], "Applied")
         self.assertEqual(JobApplication.objects.count(), 1)
+
+        owner_resume = self.client.get(
+            f"/api/applications/{first_response.data['id']}/resume/"
+        )
+        self.assertEqual(owner_resume.status_code, 200)
+        try:
+            resume_content = b"".join(owner_resume.streaming_content)
+        finally:
+            owner_resume.close()
+        self.assertEqual(resume_content, b"%PDF-1.7\ncandidate resume")
+        self.assertEqual(owner_resume["Cache-Control"], "private, no-store")
 
         duplicate_response = self.client.post(
             "/api/applications/",
@@ -232,6 +267,24 @@ class JobApplicationApiTests(APITestCase):
 
         self.assertEqual(response.status_code, 400)
         self.assertIn("missing_profile_fields", response.data)
+
+    def test_resume_download_is_scoped_to_application_owner_or_admin(self):
+        self.client.force_authenticate(self.seeker)
+        created = self.client.post(
+            "/api/applications/",
+            {"job_id": self.job.id},
+            format="json",
+        )
+        self.assertEqual(created.status_code, 201)
+        resume_url = f"/api/applications/{created.data['id']}/resume/"
+
+        self.client.force_authenticate(self.other_seeker)
+        self.assertEqual(self.client.get(resume_url).status_code, 404)
+
+        self.client.force_authenticate(self.admin)
+        admin_resume = self.client.get(resume_url)
+        self.assertEqual(admin_resume.status_code, 200)
+        admin_resume.close()
 
     def test_admin_cannot_apply_and_job_seekers_cannot_edit_or_delete_applications(self):
         self.client.force_authenticate(self.admin)
