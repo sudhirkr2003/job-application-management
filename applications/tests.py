@@ -286,6 +286,33 @@ class JobApplicationApiTests(APITestCase):
         self.assertEqual(admin_resume.status_code, 200)
         admin_resume.close()
 
+    def test_application_supports_two_interview_rounds(self):
+        application = JobApplication.objects.create(
+            user=self.seeker,
+            job=self.job,
+        )
+        self.client.force_authenticate(self.admin)
+
+        first_round = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {
+                "status": "Round 1 Scheduled",
+                "interview_at": "2026-12-20T14:00:00Z",
+                "interview_details": "Technical screening",
+            },
+            format="json",
+        )
+        self.assertEqual(first_round.status_code, 200)
+        self.assertEqual(first_round.data["status"], "Round 1 Scheduled")
+
+        second_round = self.client.patch(
+            f"/api/applications/{application.id}/",
+            {"status": "Round 2 Completed"},
+            format="json",
+        )
+        self.assertEqual(second_round.status_code, 200)
+        self.assertEqual(second_round.data["status"], "Round 2 Completed")
+
     def test_admin_cannot_apply_and_job_seekers_cannot_edit_or_delete_applications(self):
         self.client.force_authenticate(self.admin)
         self.assertEqual(
