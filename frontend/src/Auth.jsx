@@ -7,6 +7,7 @@ import {
     signInWithGoogle
 } from "./api";
 import Dashboard from "./App";
+import RequiredMark from "./components/RequiredMark";
 import "./Auth.css";
 
 const emptyForm = {
@@ -188,7 +189,7 @@ function Auth() {
                 {error && <div className="alert alert-danger">{error}</div>}
 
                 <form onSubmit={handleSubmit}>
-                    <label htmlFor="username">Username</label>
+                    <label htmlFor="username">Username <RequiredMark /></label>
                     <input
                         id="username"
                         name="username"
@@ -201,7 +202,7 @@ function Auth() {
 
                     {isRegister && (
                         <>
-                            <label htmlFor="email">Email address</label>
+                            <label htmlFor="email">Email address <RequiredMark /></label>
                             <input
                                 id="email"
                                 type="email"
@@ -214,7 +215,7 @@ function Auth() {
                             />
                             <div className="auth-name-fields">
                                 <div>
-                                    <label htmlFor="first_name">First name</label>
+                                    <label htmlFor="first_name">First name (optional)</label>
                                     <input
                                         id="first_name"
                                         name="first_name"
@@ -224,7 +225,7 @@ function Auth() {
                                     />
                                 </div>
                                 <div>
-                                    <label htmlFor="last_name">Last name</label>
+                                    <label htmlFor="last_name">Last name (optional)</label>
                                     <input
                                         id="last_name"
                                         name="last_name"
@@ -237,7 +238,7 @@ function Auth() {
                         </>
                     )}
 
-                    <label htmlFor="password">Password</label>
+                    <label htmlFor="password">Password <RequiredMark /></label>
                     <input
                         id="password"
                         type="password"
@@ -246,7 +247,7 @@ function Auth() {
                         value={form.password}
                         onChange={handleChange}
                         placeholder="Enter your password"
-                        minLength={8}
+                        minLength={isRegister ? 8 : undefined}
                         required
                     />
 

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 
 import { STATUSES } from "../constants";
+import RequiredMark from "../components/RequiredMark";
 
 const SCHEDULED_STATUSES = [
     "Round 1 Scheduled",
@@ -412,6 +413,7 @@ function ApplicationAdminControls({
     const [offerLetter, setOfferLetter] = useState(application.offer_letter_text || "");
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
+    const isOfferExtended = status === "Offer Extended";
     const isScheduledStage = SCHEDULED_STATUSES.includes(status);
     const supportsScheduleDetails = [
         "Round 1 Scheduled",
@@ -430,6 +432,7 @@ function ApplicationAdminControls({
                 || (interviewMode === "virtual" && !meetingUrl.trim())
                 || (interviewMode === "in_person" && !interviewAddress.trim())
             )
+            || (isOfferExtended && !offerLetter.trim())
         ) {
             return;
         }
@@ -457,7 +460,9 @@ function ApplicationAdminControls({
                 }
             }
 
-            if (["Offer Extended", "Offer Accepted"].includes(status) && offerLetter.trim()) {
+            if (isOfferExtended) {
+                review.offer_letter_text = offerLetter.trim();
+            } else if (status === "Offer Accepted" && offerLetter.trim()) {
                 review.offer_letter_text = offerLetter.trim();
             }
             const result = await onSubmit(application, review);
@@ -475,11 +480,14 @@ function ApplicationAdminControls({
 
     return (
         <form className="application-review-form review-modal-form" onSubmit={submit}>
+            <p className="required-field-note">
+                Fields marked <RequiredMark /> are required.
+            </p>
             <div className="review-form-section">
                 <h5>Hiring stage</h5>
                 <label>
-                    Application status
-                    <select value={status} onChange={event => setStatus(event.target.value)}>
+                    Application status <RequiredMark />
+                    <select required value={status} onChange={event => setStatus(event.target.value)}>
                         {STATUSES.map(value => <option key={value} value={value}>{value}</option>)}
                     </select>
                 </label>
@@ -489,7 +497,7 @@ function ApplicationAdminControls({
                     <h5>Round / interview schedule</h5>
                     <div className="review-form-grid">
                         <label>
-                            Date and time {isScheduledStage && <span className="required-mark">Required</span>}
+                            Date and time {isScheduledStage && <RequiredMark />}
                             <input
                                 type="datetime-local"
                                 value={interviewAt}
@@ -498,7 +506,7 @@ function ApplicationAdminControls({
                             />
                         </label>
                         <label>
-                            Interview format
+                            Interview format {isScheduledStage && <RequiredMark />}
                             <select
                                 value={interviewMode}
                                 required={isScheduledStage}
@@ -511,7 +519,7 @@ function ApplicationAdminControls({
                         </label>
                         {interviewMode === "virtual" && (
                             <label>
-                                Meeting URL {isScheduledStage && <span className="required-mark">Required</span>}
+                                Meeting URL {isScheduledStage && <RequiredMark />}
                                 <input
                                     type="url"
                                     value={meetingUrl}
@@ -523,7 +531,7 @@ function ApplicationAdminControls({
                         )}
                         {interviewMode === "in_person" && (
                             <label>
-                                Interview address {isScheduledStage && <span className="required-mark">Required</span>}
+                                Interview address {isScheduledStage && <RequiredMark />}
                                 <textarea
                                     rows="2"
                                     value={interviewAddress}
@@ -549,10 +557,11 @@ function ApplicationAdminControls({
                 <div className="review-form-section">
                     <h5>Offer details</h5>
                     <label>
-                        Offer letter
+                        Offer letter {isOfferExtended && <RequiredMark />}
                         <textarea
                             rows="4"
                             value={offerLetter}
+                            required={isOfferExtended}
                             onChange={event => setOfferLetter(event.target.value)}
                             placeholder="Enter the offer details to share with the candidate"
                         />
@@ -563,7 +572,7 @@ function ApplicationAdminControls({
             <div className="review-form-section">
                 <h5>Candidate communication</h5>
                 <label>
-                    Update note <span className="label-hint">(visible to the candidate)</span>
+                    Update note <span className="label-hint">(optional, visible to the candidate)</span>
                     <textarea
                         rows="2"
                         value={note}

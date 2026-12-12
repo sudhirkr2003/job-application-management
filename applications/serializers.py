@@ -188,6 +188,16 @@ class ApplicationStatusSerializer(serializers.ModelSerializer):
             else:
                 attrs["meeting_url"] = ""
 
+        if status_value == JobApplication.Status.OFFER_EXTENDED:
+            offer_letter = attrs.get(
+                "offer_letter_text",
+                self.instance.offer_letter_text,
+            )
+            if not offer_letter.strip():
+                raise serializers.ValidationError(
+                    {"offer_letter_text": "An offer letter is required when extending an offer."}
+                )
+
         if attrs.get("offer_letter_text") and status_value not in (
             JobApplication.Status.OFFER_EXTENDED,
             JobApplication.Status.OFFER_ACCEPTED,

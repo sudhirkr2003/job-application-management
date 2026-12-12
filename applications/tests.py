@@ -246,6 +246,14 @@ class JobApplicationApiTests(APITestCase):
 
         offer = self.client.patch(
             f"/api/applications/{application_id}/",
+            {"status": "Offer Extended"},
+            format="json",
+        )
+        self.assertEqual(offer.status_code, 400)
+        self.assertIn("offer_letter_text", offer.data)
+
+        offer = self.client.patch(
+            f"/api/applications/{application_id}/",
             {
                 "status": "Offer Extended",
                 "offer_letter_text": "We are pleased to offer you the role.",

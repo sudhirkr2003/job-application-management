@@ -1307,7 +1307,17 @@ button, input, select, textarea {
     min-width: 0;
 }
 
-.review-modal-form .required-mark,
+.required-mark {
+    color: #b42318;
+    font-weight: 700;
+}
+
+.required-field-note {
+    margin: 0 0 12px;
+    color: #667187;
+    font-size: 12px;
+}
+
 .review-modal-form .label-hint {
     color: #8993a7;
     font-size: 10px;
