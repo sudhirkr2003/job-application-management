@@ -114,6 +114,29 @@
     gap: 12px;
 }
 
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 19px 0 14px;
+    color: #94a0b3;
+    font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e6eaf1;
+}
+
+.google-signin-button {
+    display: flex;
+    justify-content: center;
+    min-height: 40px;
+}
+
 @media (max-width: 480px) {
     .auth-card {
         padding: 26px 21px;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
     createApplication,
     createJob,
@@ -7,11 +7,31 @@ import {
     getJobs,
     getUsers,
     updateApplicationStatus,
+    updateCandidateProfile,
     updateJob
 } from "./api";
 
-const STATUSES = ["Applied", "Shortlisted", "Interview", "Selected", "Rejected"];
+const STATUSES = [
+    "Applied",
+    "Under Review",
+    "Shortlisted",
+    "Interview Scheduled",
+    "Interview",
+    "Offer Extended",
+    "Offer Accepted",
+    "Selected",
+    "Rejected",
+    "Withdrawn"
+];
 const JOB_TYPES = ["Full-time", "Part-time", "Contract", "Internship", "Temporary"];
+const EDUCATION_LEVELS = [
+    ["high_school", "High school"],
+    ["diploma", "Diploma"],
+    ["bachelors", "Bachelor's degree"],
+    ["masters", "Master's degree"],
+    ["doctorate", "Doctorate"],
+    ["other", "Other"]
+];
 
 const emptyJob = {
     title: "",
@@ -20,6 +40,12 @@ const emptyJob = {
     description: "",
     salary: "",
     job_type: "",
+    minimum_education: "",
+    minimum_passing_year: "",
+    maximum_passing_year: "",
+    required_skills: "",
+    minimum_experience_years: "0",
+    eligibility_notes: "",
     is_active: true
 };
 
@@ -51,6 +77,9 @@ function App({ user, onLogout }) {
     const [jobFormOpen, setJobFormOpen] = useState(false);
     const [jobForm, setJobForm] = useState(emptyJob);
     const [savingJob, setSavingJob] = useState(false);
+    const [candidateProfile, setCandidateProfile] = useState(
+        user.candidate_profile || {}
+    );
 
     const requestDashboardData = useCallback(async () => {
         const requests = [
@@ -172,6 +201,12 @@ function App({ user, onLogout }) {
             description: job.description || "",
             salary: job.salary || "",
             job_type: job.job_type || "",
+            minimum_education: job.minimum_education || "",
+            minimum_passing_year: job.minimum_passing_year ?? "",
+            maximum_passing_year: job.maximum_passing_year ?? "",
+            required_skills: (job.required_skills || []).join(", "),
+            minimum_experience_years: String(job.minimum_experience_years || 0),
+            eligibility_notes: job.eligibility_notes || "",
             is_active: job.is_active
         } : { ...emptyJob });
         setError("");
@@ -193,11 +228,25 @@ function App({ user, onLogout }) {
         setNotice("");
 
         try {
+            const payload = {
+                ...jobForm,
+                minimum_passing_year: jobForm.minimum_passing_year
+                    ? Number(jobForm.minimum_passing_year)
+                    : null,
+                maximum_passing_year: jobForm.maximum_passing_year
+                    ? Number(jobForm.maximum_passing_year)
+                    : null,
+                minimum_experience_years: Number(jobForm.minimum_experience_years || 0),
+                required_skills: jobForm.required_skills
+                    .split(",")
+                    .map(skill => skill.trim())
+                    .filter(Boolean)
+            };
             if (editingJob) {
-                await updateJob(editingJob.id, jobForm);
+                await updateJob(editingJob.id, payload);
                 setNotice("Job listing updated.");
             } else {
-                await createJob(jobForm);
+                await createJob(payload);
                 setNotice("Job listing created.");
             }
             setEditingJob(null);
@@ -237,15 +286,28 @@ function App({ user, onLogout }) {
 
     const changeApplicationStatus = async (application, status) => {
         setError("");
+        setNotice("");
         try {
-            const response = await updateApplicationStatus(application.id, { status });
-            setApplications(current =>
-                current.map(item => item.id === application.id
-                    ? { ...item, status: response.data.status }
-                    : item)
-            );
+            await updateApplicationStatus(application.id, status);
+            await loadData();
+            setNotice(`Application #${application.id} updated.`);
         } catch (requestError) {
             setError(errorMessage(requestError, "Unable to update application status."));
+        }
+    };
+
+    const saveCandidateProfile = async data => {
+        setError("");
+        setNotice("");
+        try {
+            const response = await updateCandidateProfile(data);
+            setCandidateProfile(response.data);
+            await loadData();
+            setNotice("Your candidate profile was saved.");
+            return response.data;
+        } catch (requestError) {
+            setError(errorMessage(requestError, "Unable to save your profile."));
+            return null;
         }
     };
 
@@ -274,7 +336,9 @@ function App({ user, onLogout }) {
             ["Available Jobs", jobs.length, "bi-briefcase", "blue"],
             ["My Applications", applications.length, "bi-file-earmark-text", "purple"],
             ["Shortlisted", applications.filter(item => item.status === "Shortlisted").length, "bi-person-check", "cyan"],
-            ["Interviews", applications.filter(item => item.status === "Interview").length, "bi-people", "green"]
+            ["Interviews", applications.filter(item =>
+                ["Interview Scheduled", "Interview"].includes(item.status)
+            ).length, "bi-people", "green"]
         ];
 
     return (
@@ -399,7 +463,11 @@ function App({ user, onLogout }) {
                             <UsersView users={registeredUsers} />
                         )}
                         {activeView === "profile" && !isAdmin && (
-                            <ProfileView user={user} />
+                            <ProfileView
+                                user={user}
+                                profile={candidateProfile}
+                                onSave={saveCandidateProfile}
+                            />
                         )}
                     </>
                 )}
@@ -562,6 +630,9 @@ function JobBrowser({
             <div className="job-card-grid">
                 {jobs.map(job => {
                     const hasApplied = appliedJobIds.has(job.id);
+                    const educationLabel = EDUCATION_LEVELS.find(
+                        ([value]) => value === job.minimum_education
+                    )?.[1];
                     return (
                         <article className="job-card" key={job.id}>
                             <div className="job-card-heading">
@@ -574,16 +645,38 @@ function JobBrowser({
                                 {job.job_type && <span>{job.job_type}</span>}
                                 {job.salary && <span>{job.salary}</span>}
                             </div>
+                            <div className="job-eligibility">
+                                <strong>Eligibility</strong>
+                                <span>
+                                    Education: {educationLabel || "Any"}
+                                    {job.minimum_passing_year && ` · Passing year ${job.minimum_passing_year}+`}
+                                    {job.maximum_passing_year && ` · Through ${job.maximum_passing_year}`}
+                                </span>
+                                <span>
+                                    Experience: {job.minimum_experience_years || 0}+ years
+                                </span>
+                                {job.required_skills?.length > 0 && (
+                                    <span>Skills: {job.required_skills.join(", ")}</span>
+                                )}
+                                {job.eligibility_notes && <span>{job.eligibility_notes}</span>}
+                            </div>
                             <p className="job-description">
                                 {job.description || "Explore this opportunity and apply using your CareerTrack profile."}
                             </p>
+                            {job.eligibility_reasons?.map(reason => (
+                                <p className="eligibility-warning" key={reason}>{reason}</p>
+                            ))}
                             <button
                                 className="btn-primary-custom"
                                 type="button"
-                                disabled={hasApplied}
+                                disabled={hasApplied || job.is_eligible === false}
                                 onClick={() => onApply(job)}
                             >
-                                {hasApplied ? "Applied" : "Apply Now"}
+                                {hasApplied
+                                    ? "Applied"
+                                    : job.is_eligible === false
+                                        ? "Not eligible yet"
+                                        : "Apply Now"}
                             </button>
                         </article>
                     );
@@ -711,34 +804,156 @@ function ApplicationTable({ applications, isAdmin, onStatusChange }) {
                     {applications.map(application => {
                         const job = application.job || {};
                         return (
-                            <tr key={application.id}>
-                                {isAdmin && <td>{application.username || `User ${application.user_id}`}</td>}
-                                <td><strong>{job.title || "Listing removed"}</strong></td>
-                                <td>{job.company || "—"}</td>
-                                <td>{job.location || "—"}</td>
-                                <td>{application.applied_at ? new Date(application.applied_at).toLocaleDateString() : "—"}</td>
-                                <td>
-                                    {isAdmin ? (
-                                        <select
-                                            className="status-select"
-                                            aria-label={`Status for application ${application.id}`}
-                                            value={application.status}
-                                            onChange={event => onStatusChange(application, event.target.value)}
-                                        >
-                                            {STATUSES.map(status => <option key={status} value={status}>{status}</option>)}
-                                        </select>
-                                    ) : (
-                                        <span className={`status-badge ${application.status.toLowerCase()}`}>
+                            <Fragment key={application.id}>
+                                <tr>
+                                    {isAdmin && (
+                                        <td>
+                                            <strong>{application.candidate_snapshot?.first_name} {application.candidate_snapshot?.last_name}</strong>
+                                            <small className="table-subtext">
+                                                {application.candidate_snapshot?.email || application.username}
+                                            </small>
+                                            <small className="table-subtext">
+                                                {application.candidate_snapshot?.education_level || "Education not available"}
+                                                {application.candidate_snapshot?.institution
+                                                    ? ` · ${application.candidate_snapshot.institution}`
+                                                    : ""}
+                                            </small>
+                                        </td>
+                                    )}
+                                    <td><strong>{job.title || "Listing removed"}</strong></td>
+                                    <td>{job.company || "—"}</td>
+                                    <td>{job.location || "—"}</td>
+                                    <td>{application.applied_at ? new Date(application.applied_at).toLocaleDateString() : "—"}</td>
+                                    <td>
+                                        <span className={`status-badge ${application.status.toLowerCase().replace(/\s+/g, "-")}`}>
                                             {application.status}
                                         </span>
-                                    )}
-                                </td>
-                            </tr>
+                                    </td>
+                                </tr>
+                                {isAdmin && (
+                                    <tr>
+                                        <td colSpan="6">
+                                            <ApplicationAdminControls
+                                                application={application}
+                                                onSubmit={onStatusChange}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
+                                {!isAdmin && application.offer_letter_text && (
+                                    <tr>
+                                        <td colSpan="5">
+                                            <div className="offer-letter">
+                                                <strong>Offer letter</strong>
+                                                <p>{application.offer_letter_text}</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                )}
+                                {application.history?.length > 0 && (
+                                    <tr>
+                                        <td colSpan={isAdmin ? 6 : 5}>
+                                            <ol className="application-timeline">
+                                                {application.history.map((entry, index) => (
+                                                    <li key={`${application.id}-${index}`}>
+                                                        <strong>{entry.status}</strong>
+                                                        <span>{new Date(entry.created_at).toLocaleString()}</span>
+                                                        {entry.note && <p>{entry.note}</p>}
+                                                    </li>
+                                                ))}
+                                            </ol>
+                                        </td>
+                                    </tr>
+                                )}
+                            </Fragment>
                         );
                     })}
                 </tbody>
             </table>
         </div>
+    );
+}
+
+function ApplicationAdminControls({ application, onSubmit }) {
+    const [status, setStatus] = useState(application.status);
+    const [note, setNote] = useState("");
+    const [interviewAt, setInterviewAt] = useState(
+        application.interview_at
+            ? new Date(application.interview_at).toISOString().slice(0, 16)
+            : ""
+    );
+    const [interviewDetails, setInterviewDetails] = useState(
+        application.interview_details || ""
+    );
+    const [offerLetter, setOfferLetter] = useState(
+        application.offer_letter_text || ""
+    );
+    const [saving, setSaving] = useState(false);
+
+    const submit = async event => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await onSubmit(application, {
+                status,
+                note,
+                interview_at: interviewAt
+                    ? new Date(interviewAt).toISOString()
+                    : null,
+                interview_details: interviewDetails,
+                offer_letter_text: offerLetter
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <form className="application-review-form" onSubmit={submit}>
+            <label>
+                Status
+                <select value={status} onChange={event => setStatus(event.target.value)}>
+                    {STATUSES.map(value => <option key={value} value={value}>{value}</option>)}
+                </select>
+            </label>
+            {["Interview Scheduled", "Interview"].includes(status) && (
+                <>
+                    <label>
+                        Interview date and time
+                        <input
+                            type="datetime-local"
+                            value={interviewAt}
+                            onChange={event => setInterviewAt(event.target.value)}
+                        />
+                    </label>
+                    <label className="wide">
+                        Interview details / meeting instructions
+                        <textarea
+                            rows="2"
+                            value={interviewDetails}
+                            onChange={event => setInterviewDetails(event.target.value)}
+                        />
+                    </label>
+                </>
+            )}
+            {["Offer Extended", "Offer Accepted"].includes(status) && (
+                <label className="wide">
+                    Offer letter details
+                    <textarea
+                        rows="3"
+                        value={offerLetter}
+                        onChange={event => setOfferLetter(event.target.value)}
+                    />
+                </label>
+            )}
+            <label className="wide">
+                Update note (visible in status history)
+                <input value={note} onChange={event => setNote(event.target.value)} />
+            </label>
+            <button className="btn-primary-custom" type="submit" disabled={saving}>
+                {saving ? "Saving…" : "Save review"}
+            </button>
+        </form>
     );
 }
 
@@ -769,11 +984,46 @@ function UsersView({ users }) {
     );
 }
 
-function ProfileView({ user }) {
+function ProfileView({ user, profile, onSave }) {
+    const [form, setForm] = useState(() => ({
+        ...profile,
+        phone_number: profile.phone_number || "",
+        location: profile.location || "",
+        education_level: profile.education_level || "",
+        field_of_study: profile.field_of_study || "",
+        institution: profile.institution || "",
+        passing_year: profile.passing_year ?? "",
+        skills: (profile.skills || []).join(", "),
+        years_experience: profile.years_experience ?? 0,
+        professional_summary: profile.professional_summary || "",
+        linkedin_url: profile.linkedin_url || "",
+        portfolio_url: profile.portfolio_url || ""
+    }));
+    const [saving, setSaving] = useState(false);
+
+    const handleChange = event => {
+        setForm(previous => ({ ...previous, [event.target.name]: event.target.value }));
+    };
+
+    const submit = async event => {
+        event.preventDefault();
+        setSaving(true);
+        try {
+            await onSave({
+                ...form,
+                passing_year: form.passing_year ? Number(form.passing_year) : null,
+                years_experience: Number(form.years_experience || 0),
+                skills: form.skills.split(",").map(skill => skill.trim()).filter(Boolean)
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
     return (
         <section className="applications-section profile-card">
             <div className="section-heading">
-                <div><h4>My Profile</h4><p>Your registered account details.</p></div>
+                <div><h4>My Profile</h4><p>Complete your education, skills, and experience before applying.</p></div>
             </div>
             <dl className="profile-data">
                 <div><dt>Username</dt><dd>{user.username}</dd></div>
@@ -781,6 +1031,67 @@ function ProfileView({ user }) {
                 <div><dt>First name</dt><dd>{user.first_name || "Not provided"}</dd></div>
                 <div><dt>Last name</dt><dd>{user.last_name || "Not provided"}</dd></div>
             </dl>
+            {profile.missing_required_fields?.length > 0 && (
+                <p className="eligibility-warning">
+                    Complete the required profile details to apply: {profile.missing_required_fields.join(", ")}.
+                </p>
+            )}
+            <form className="candidate-profile-form" onSubmit={submit}>
+                <div className="form-grid">
+                    <label className="form-group-custom">
+                        Phone number *
+                        <input name="phone_number" value={form.phone_number} onChange={handleChange} required />
+                    </label>
+                    <label className="form-group-custom">
+                        Location *
+                        <input name="location" value={form.location} onChange={handleChange} required />
+                    </label>
+                    <label className="form-group-custom">
+                        Highest education *
+                        <select name="education_level" value={form.education_level} onChange={handleChange} required>
+                            <option value="">Select education</option>
+                            {EDUCATION_LEVELS.map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="form-group-custom">
+                        Passing year *
+                        <input type="number" min="1900" max="2100" name="passing_year" value={form.passing_year} onChange={handleChange} required />
+                    </label>
+                    <label className="form-group-custom">
+                        Field of study *
+                        <input name="field_of_study" value={form.field_of_study} onChange={handleChange} required />
+                    </label>
+                    <label className="form-group-custom">
+                        Institution *
+                        <input name="institution" value={form.institution} onChange={handleChange} required />
+                    </label>
+                    <label className="form-group-custom">
+                        Years of experience
+                        <input type="number" min="0" max="100" name="years_experience" value={form.years_experience} onChange={handleChange} />
+                    </label>
+                    <label className="form-group-custom full-width">
+                        Skills * <span>(comma-separated)</span>
+                        <input name="skills" value={form.skills} onChange={handleChange} required placeholder="Python, SQL, React" />
+                    </label>
+                    <label className="form-group-custom full-width">
+                        Professional summary
+                        <textarea name="professional_summary" rows="3" value={form.professional_summary} onChange={handleChange} />
+                    </label>
+                    <label className="form-group-custom">
+                        LinkedIn URL
+                        <input type="url" name="linkedin_url" value={form.linkedin_url} onChange={handleChange} />
+                    </label>
+                    <label className="form-group-custom">
+                        Portfolio URL
+                        <input type="url" name="portfolio_url" value={form.portfolio_url} onChange={handleChange} />
+                    </label>
+                </div>
+                <button className="btn-primary-custom" type="submit" disabled={saving}>
+                    {saving ? "Saving…" : "Save profile"}
+                </button>
+            </form>
         </section>
     );
 }
@@ -824,6 +1135,76 @@ function JobFormModal({ job, isEditing, saving, onChange, onClose, onSubmit }) {
                         <div className="form-group-custom full-width">
                             <label htmlFor="job-salary">Salary</label>
                             <input id="job-salary" name="salary" value={job.salary} onChange={onChange} maxLength={100} placeholder="Optional" />
+                        </div>
+                        <div className="form-group-custom">
+                            <label htmlFor="job-minimum-education">Minimum education</label>
+                            <select
+                                id="job-minimum-education"
+                                name="minimum_education"
+                                value={job.minimum_education}
+                                onChange={onChange}
+                            >
+                                <option value="">No minimum</option>
+                                {EDUCATION_LEVELS.map(([value, label]) => (
+                                    <option key={value} value={value}>{label}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="form-group-custom">
+                            <label htmlFor="job-minimum-experience">Minimum experience (years)</label>
+                            <input
+                                id="job-minimum-experience"
+                                type="number"
+                                min="0"
+                                max="100"
+                                name="minimum_experience_years"
+                                value={job.minimum_experience_years}
+                                onChange={onChange}
+                            />
+                        </div>
+                        <div className="form-group-custom">
+                            <label htmlFor="job-minimum-year">Earliest passing year</label>
+                            <input
+                                id="job-minimum-year"
+                                type="number"
+                                min="1900"
+                                max="2100"
+                                name="minimum_passing_year"
+                                value={job.minimum_passing_year}
+                                onChange={onChange}
+                            />
+                        </div>
+                        <div className="form-group-custom">
+                            <label htmlFor="job-maximum-year">Latest passing year</label>
+                            <input
+                                id="job-maximum-year"
+                                type="number"
+                                min="1900"
+                                max="2100"
+                                name="maximum_passing_year"
+                                value={job.maximum_passing_year}
+                                onChange={onChange}
+                            />
+                        </div>
+                        <div className="form-group-custom full-width">
+                            <label htmlFor="job-required-skills">Required skills</label>
+                            <input
+                                id="job-required-skills"
+                                name="required_skills"
+                                value={job.required_skills}
+                                onChange={onChange}
+                                placeholder="Comma-separated, e.g. Python, SQL, React"
+                            />
+                        </div>
+                        <div className="form-group-custom full-width">
+                            <label htmlFor="job-eligibility-notes">Additional eligibility notes</label>
+                            <textarea
+                                id="job-eligibility-notes"
+                                name="eligibility_notes"
+                                rows="2"
+                                value={job.eligibility_notes}
+                                onChange={onChange}
+                            />
                         </div>
                         <div className="form-group-custom full-width">
                             <label htmlFor="job-description">Description</label>

@@ -25,7 +25,11 @@ export const login = async (username, password) => {
 };
 
 export const register = data => api.post("/auth/register/", data);
+export const signInWithGoogle = credential =>
+    api.post("/auth/google/", { credential });
 export const getCurrentUser = () => api.get("/auth/me/");
+export const getCandidateProfile = () => api.get("/auth/profile/");
+export const updateCandidateProfile = data => api.patch("/auth/profile/", data);
 export const getUsers = () => api.get("/auth/users/");
 export const logout = () => {
     localStorage.removeItem("access_token");

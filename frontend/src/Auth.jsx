@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     getCurrentUser,
     login,
     logout,
-    register
+    register,
+    signInWithGoogle
 } from "./api";
 import Dashboard from "./App";
 import "./Auth.css";
@@ -25,6 +26,8 @@ function Auth() {
     const [form, setForm] = useState(emptyForm);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const googleButtonRef = useRef(null);
+    const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 
     useEffect(() => {
         let isMounted = true;
@@ -55,6 +58,57 @@ function Auth() {
             isMounted = false;
         };
     }, []);
+
+    useEffect(() => {
+        if (!googleClientId || !googleButtonRef.current) return undefined;
+
+        const renderGoogleButton = () => {
+            const googleIdentity = window.google?.accounts?.id;
+            if (!googleIdentity || !googleButtonRef.current) return;
+
+            googleIdentity.initialize({
+                client_id: googleClientId,
+                callback: async ({ credential }) => {
+                    setError("");
+                    setLoading(true);
+                    try {
+                        const response = await signInWithGoogle(credential);
+                        localStorage.setItem("access_token", response.data.access);
+                        localStorage.setItem("refresh_token", response.data.refresh);
+                        setUser(response.data.user);
+                    } catch (requestError) {
+                        const details = requestError.response?.data;
+                        setError(
+                            details
+                                ? Object.values(details).flat().join(" ")
+                                : "Unable to connect to the server."
+                        );
+                    } finally {
+                        setLoading(false);
+                    }
+                }
+            });
+            googleIdentity.renderButton(googleButtonRef.current, {
+                theme: "outline",
+                size: "large",
+                width: 350,
+                text: "continue_with"
+            });
+        };
+
+        const googleScript = document.querySelector(
+            'script[src="https://accounts.google.com/gsi/client"]'
+        );
+        if (window.google?.accounts?.id) {
+            renderGoogleButton();
+        } else {
+            googleScript?.addEventListener("load", renderGoogleButton, { once: true });
+        }
+
+        return () => {
+            googleScript?.removeEventListener("load", renderGoogleButton);
+        };
+    }, [googleClientId]);
 
     const handleChange = event => {
         setForm({ ...form, [event.target.name]: event.target.value });
@@ -192,6 +246,13 @@ function Auth() {
                                 : "Login"}
                     </button>
                 </form>
+
+                {googleClientId && (
+                    <>
+                        <div className="auth-divider"><span>or continue with</span></div>
+                        <div className="google-signin-button" ref={googleButtonRef}></div>
+                    </>
+                )}
 
                 <div className="auth-switch">
                     {isRegister

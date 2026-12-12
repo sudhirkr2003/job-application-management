@@ -916,6 +916,29 @@ button, input, select, textarea {
     line-height: 1.6;
 }
 
+.job-eligibility {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 100%;
+    margin: 8px 0 2px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #f7f8fc;
+    color: #647086;
+    font-size: 11px;
+}
+
+.job-eligibility strong {
+    color: #34425b;
+}
+
+.eligibility-warning {
+    margin: 4px 0 12px;
+    color: #a45b0a;
+    font-size: 11px;
+}
+
 .job-card > .btn-primary-custom {
     margin-top: auto;
 }
@@ -973,6 +996,94 @@ button, input, select, textarea {
     margin: 0;
     color: #26344c;
     font-weight: 650;
+}
+
+.candidate-profile-form {
+    margin-top: 24px;
+}
+
+.candidate-profile-form .form-group-custom {
+    font-size: 12px;
+    font-weight: 650;
+    color: #43506a;
+}
+
+.candidate-profile-form .form-group-custom span {
+    font-weight: 400;
+}
+
+.candidate-profile-form > button {
+    margin-top: 18px;
+}
+
+.application-review-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 14px;
+    border-radius: 9px;
+    background: #f8f9fc;
+}
+
+.application-review-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #526078;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.application-review-form .wide {
+    grid-column: 1 / -1;
+}
+
+.application-review-form input,
+.application-review-form select,
+.application-review-form textarea {
+    width: 100%;
+    border: 1px solid #dfe4ee;
+    border-radius: 7px;
+    padding: 8px 10px;
+    color: #34425b;
+    background: white;
+    font-size: 12px;
+}
+
+.application-timeline {
+    display: flex;
+    gap: 22px;
+    margin: 0;
+    padding: 4px 0 4px 20px;
+    color: #667187;
+    font-size: 11px;
+}
+
+.application-timeline li {
+    min-width: 120px;
+}
+
+.application-timeline span {
+    display: block;
+    margin-top: 4px;
+    color: #929bad;
+}
+
+.application-timeline p {
+    margin: 4px 0 0;
+}
+
+.offer-letter {
+    padding: 14px;
+    border: 1px solid #dce8df;
+    border-radius: 9px;
+    background: #f5fbf6;
+    color: #365845;
+    white-space: pre-wrap;
+}
+
+.offer-letter p {
+    margin: 8px 0 0;
 }
 
 .compact-empty {
@@ -1038,6 +1149,19 @@ button, input, select, textarea {
 @media (max-width: 480px) {
     .profile-data {
         grid-template-columns: 1fr;
+    }
+
+    .application-review-form {
+        grid-template-columns: 1fr;
+    }
+
+    .application-review-form .wide {
+        grid-column: auto;
+    }
+
+    .application-timeline {
+        flex-direction: column;
+        gap: 10px;
     }
 
     .job-card-grid {
