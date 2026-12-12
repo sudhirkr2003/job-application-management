@@ -60,6 +60,18 @@ function Auth() {
     }, []);
 
     useEffect(() => {
+        const handleSessionExpired = () => {
+            logout();
+            setUser(null);
+            setError("Your session expired. Please sign in again.");
+        };
+        window.addEventListener("careertrack:session-expired", handleSessionExpired);
+        return () => {
+            window.removeEventListener("careertrack:session-expired", handleSessionExpired);
+        };
+    }, []);
+
+    useEffect(() => {
         if (!googleClientId || !googleButtonRef.current) return undefined;
 
         const renderGoogleButton = () => {

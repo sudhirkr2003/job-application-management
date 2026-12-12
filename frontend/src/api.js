@@ -7,6 +7,8 @@ const api = axios.create({
     }
 });
 
+let refreshPromise = null;
+
 api.interceptors.request.use(config => {
     const token = localStorage.getItem("access_token");
 
@@ -16,6 +18,89 @@ api.interceptors.request.use(config => {
 
     return config;
 });
+
+function isAuthenticationEndpoint(url = "") {
+    return [
+        "/auth/token/",
+        "/auth/token/refresh/",
+        "/auth/google/",
+        "/auth/register/"
+    ].some(endpoint => url.endsWith(endpoint));
+}
+
+function refreshAccessToken() {
+    if (!refreshPromise) {
+        const refresh = localStorage.getItem("refresh_token");
+        if (!refresh) {
+            return Promise.reject(new Error("No refresh token is available."));
+        }
+
+        const baseUrl = api.defaults.baseURL.replace(/\/+$/, "");
+        refreshPromise = axios
+            .post(`${baseUrl}/auth/token/refresh/`, { refresh })
+            .then(response => {
+                const { access, refresh: rotatedRefresh } = response.data;
+                if (!access) {
+                    throw new Error("The token refresh response did not include an access token.");
+                }
+                localStorage.setItem("access_token", access);
+                if (rotatedRefresh) {
+                    localStorage.setItem("refresh_token", rotatedRefresh);
+                }
+                return access;
+            })
+            .finally(() => {
+                refreshPromise = null;
+            });
+    }
+
+    return refreshPromise;
+}
+
+function expireSession() {
+    const hadSession = Boolean(
+        localStorage.getItem("access_token") || localStorage.getItem("refresh_token")
+    );
+    logout();
+    if (hadSession) {
+        window.dispatchEvent(new Event("careertrack:session-expired"));
+    }
+}
+
+api.interceptors.response.use(
+    response => response,
+    async error => {
+        const request = error.config;
+        const accessToken = localStorage.getItem("access_token");
+        if (
+            error.response?.status !== 401
+            || !request
+            || request._retry
+            || isAuthenticationEndpoint(request.url)
+            || !accessToken
+        ) {
+            return Promise.reject(error);
+        }
+
+        request._retry = true;
+        if (!localStorage.getItem("refresh_token")) {
+            expireSession();
+            return Promise.reject(error);
+        }
+
+        try {
+            const refreshedAccessToken = await refreshAccessToken();
+            request.headers = request.headers || {};
+            request.headers.Authorization = `Bearer ${refreshedAccessToken}`;
+            return api(request);
+        } catch (refreshError) {
+            if ([401, 403].includes(refreshError.response?.status)) {
+                expireSession();
+            }
+            return Promise.reject(refreshError);
+        }
+    }
+);
 
 export const login = async (username, password) => {
     const response = await api.post("/auth/token/", { username, password });
